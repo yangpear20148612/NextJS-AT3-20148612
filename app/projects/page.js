@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import api from "../../lib/api";
 import CreateProject from "./createProject";
+import DeleteProject from "./deleteProject";
 
 // Pen icon for editing a project
 function EditIcon() {
@@ -374,6 +375,17 @@ export default function ProjectsPage() {
                       >
                         <EditIcon />
                       </button>
+                      <DeleteProject
+                        project={project}
+                        onError={(msg) => setError(msg)}
+                        onDeleted={async (acceptedMessage) => {
+                          setError("");
+                          setStatusMessage(
+                            acceptedMessage || "Project delete accepted.",
+                          );
+                          await fetchProjectsAndTasks({ showSpinner: false });
+                        }}
+                      />
                     </div>
                   )}
                 </li>
