@@ -4,23 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import api from "../../lib/api";
 import CreateProject from "./createProject";
+import UpdateProject from "./updateProject";
 import DeleteProject from "./deleteProject";
-
-// Pen icon for editing a project
-function EditIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
-      viewBox="0 0 512 512"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M352.9 21.2L308 66.1 445.9 204 490.8 159.1C504.4 145.6 512 127.2 512 108s-7.6-37.6-21.2-51.1L455.1 21.2C441.6 7.6 423.2 0 404 0s-37.6 7.6-51.1 21.2zM274.1 100L58.9 315.1c-10.7 10.7-18.5 24.1-22.6 38.7L.9 481.6c-2.3 8.3 0 17.3 6.2 23.4s15.1 8.5 23.4 6.2l127.8-35.5c14.6-4.1 27.9-11.8 38.7-22.6L412 237.9 274.1 100z" />
-    </svg>
-  );
-}
 
 // Normalize list responses (supports a direct array or { data: [...] })
 function extractList(payload) {
@@ -50,12 +35,8 @@ export default function ProjectsPage() {
   // Toggle visibility of the modular CreateProject form
   const [isCreating, setIsCreating] = useState(false);
 
-  // State for inline editing of an existing project
+  // Track which project row is currently open in UpdateProject edit mode
   const [editingProjectId, setEditingProjectId] = useState(null);
-  const [editName, setEditName] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState("");
 
   // Auto-clear statusMessage after 4 seconds
   useEffect(() => {
@@ -125,61 +106,12 @@ export default function ProjectsPage() {
     return { done, total, percent };
   };
 
-  // Open the inline edit form pre-filled with the project's data
-  const startEditing = (project) => {
-    setEditingProjectId(project.id);
-    setEditName(project.name || project.title || "");
-    setEditDescription(project.description || "");
-    setEditError("");
-  };
-
-  // Cancel editing mode
-  const cancelEditing = () => {
+  // Shared callbacks for UpdateProject so edit form and pen button stay in sync
+  const handleProjectUpdated = async (acceptedMessage) => {
+    setError("");
+    setStatusMessage(acceptedMessage || "Project update accepted.");
     setEditingProjectId(null);
-    setEditName("");
-    setEditDescription("");
-    setEditError("");
-  };
-
-  // Save changes to an existing project via PUT /projects/[id]
-  const handleUpdateProject = async (e, projectId) => {
-    e.preventDefault();
-
-    if (!editName.trim()) {
-      setEditError("Project name cannot be empty.");
-      return;
-    }
-
-    setSavingEdit(true);
-    setEditError("");
-
-    try {
-      const res = await api.put(`/projects/${projectId}`, {
-        name: editName.trim(),
-        description: editDescription.trim(),
-      });
-
-      const updated = res.data?.data || res.data;
-
-      setProjects((prev) =>
-        prev.map((item) =>
-          item.id === projectId
-            ? {
-                ...item,
-                ...(updated && typeof updated === "object" ? updated : {}),
-                name: updated?.name ?? editName.trim(),
-                description: updated?.description ?? editDescription.trim(),
-              }
-            : item,
-        ),
-      );
-
-      cancelEditing();
-    } catch (err) {
-      setEditError(err.response?.data?.message || "Failed to update project.");
-    } finally {
-      setSavingEdit(false);
-    }
+    await fetchProjectsAndTasks({ showSpinner: false });
   };
 
   return (
@@ -269,67 +201,14 @@ export default function ProjectsPage() {
                   className="list-group-item px-3 py-3 overflow-hidden"
                 >
                   {isEditing ? (
-                    <form onSubmit={(e) => handleUpdateProject(e, project.id)}>
-                      {editError && (
-                        <div
-                          className="alert alert-danger py-2 small"
-                          role="alert"
-                        >
-                          {editError}
-                        </div>
-                      )}
-
-                      <div className="mb-2">
-                        <label
-                          htmlFor={`edit-name-${project.id}`}
-                          className="form-label small fw-medium mb-1"
-                        >
-                          Project Name
-                        </label>
-                        <input
-                          id={`edit-name-${project.id}`}
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="mb-2">
-                        <label
-                          htmlFor={`edit-desc-${project.id}`}
-                          className="form-label small fw-medium mb-1"
-                        >
-                          Description
-                        </label>
-                        <textarea
-                          id={`edit-desc-${project.id}`}
-                          rows={3}
-                          className="form-control form-control-sm"
-                          value={editDescription}
-                          onChange={(e) => setEditDescription(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="d-flex gap-2">
-                        <button
-                          type="submit"
-                          className="btn btn-primary btn-sm"
-                          disabled={savingEdit}
-                        >
-                          {savingEdit ? "Saving..." : "Save changes"}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm"
-                          onClick={cancelEditing}
-                          disabled={savingEdit}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
+                    <UpdateProject
+                      project={project}
+                      isEditing={true}
+                      onStartEdit={(id) => setEditingProjectId(id)}
+                      onCancelEdit={() => setEditingProjectId(null)}
+                      onError={(msg) => setError(msg)}
+                      onUpdated={handleProjectUpdated}
+                    />
                   ) : (
                     <div className="d-flex align-items-center gap-2 min-w-0">
                       <Link
@@ -366,15 +245,15 @@ export default function ProjectsPage() {
                         </span>
                       </Link>
 
-                      <button
-                        type="button"
-                        aria-label="Edit project"
-                        title="Edit project"
-                        className="btn btn-outline-secondary btn-sm flex-shrink-0"
-                        onClick={() => startEditing(project)}
-                      >
-                        <EditIcon />
-                      </button>
+                      <UpdateProject
+                        project={project}
+                        isEditing={false}
+                        onStartEdit={(id) => setEditingProjectId(id)}
+                        onCancelEdit={() => setEditingProjectId(null)}
+                        onError={(msg) => setError(msg)}
+                        onUpdated={handleProjectUpdated}
+                      />
+
                       <DeleteProject
                         project={project}
                         onError={(msg) => setError(msg)}
