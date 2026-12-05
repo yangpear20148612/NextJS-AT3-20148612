@@ -3,6 +3,7 @@
 import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import api from "../../../lib/api";
+import ListProjectTasks from "../../tasks/listProjectTasks";
 
 // Normalize single-item or list API payloads cleanly
 function extractProject(payload, id) {
@@ -138,19 +139,11 @@ export default function ProjectDetailPage({ params }) {
 
           {/* Temporary Placeholders for Project Sub-Sections */}
           <div className="row g-3">
-            <div className="col-12 col-md-4">
-              <div className="card shadow-sm h-100">
-                <div className="card-body">
-                  <h3 className="h6 fw-semibold">Tasks</h3>
-                  <p className="text-muted small mb-0">
-                    Temporary placeholder — wire project tasks endpoint here
-                    next.
-                  </p>
-                </div>
-              </div>
+            <div className="col-12">
+              <ListProjectTasks projectId={id} />
             </div>
 
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
                 <div className="card-body">
                   <h3 className="h6 fw-semibold">Milestones</h3>
@@ -162,7 +155,7 @@ export default function ProjectDetailPage({ params }) {
               </div>
             </div>
 
-            <div className="col-12 col-md-4">
+            <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
                 <div className="card-body">
                   <h3 className="h6 fw-semibold">Discussion</h3>
