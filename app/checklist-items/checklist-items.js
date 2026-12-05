@@ -1,26 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import listAllChecklistItems from "./listAllChecklistItems";
+import updateChecklistItem from "./updateChecklistItem";
 
 function isCompleted(item) {
   return item.completed === true || Number(item.completed) === 1;
 }
 
-export default function ChecklistItems() {
+export default function ChecklistItems({ taskId }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updatingItemIds, setUpdatingItemIds] = useState([]);
 
   useEffect(() => {
     let active = true;
 
     async function loadItems() {
+      setLoading(true);
+      setError("");
+
       try {
-        const checklistItems = await listAllChecklistItems();
+        const allItems = await listAllChecklistItems();
         if (active) {
-          setItems(checklistItems);
+          setItems(
+            allItems.filter(
+              (item) => String(item.task_id) === String(taskId),
+            ),
+          );
         }
       } catch (err) {
         if (active) {
@@ -42,88 +50,80 @@ export default function ChecklistItems() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [taskId]);
+
+  const handleCompletionChange = async (item, completed) => {
+    const itemId = String(item.id);
+    setUpdatingItemIds((current) => [...current, itemId]);
+    setError("");
+
+    try {
+      await updateChecklistItem(item, completed);
+      setItems((current) =>
+        current.map((currentItem) =>
+          currentItem.id === item.id ? { ...currentItem, completed } : currentItem,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not update checklist item.",
+      );
+    } finally {
+      setUpdatingItemIds((current) =>
+        current.filter((id) => id !== itemId),
+      );
+    }
+  };
 
   return (
-    <div className="container-fluid py-3">
-      <nav aria-label="breadcrumb" className="mb-2">
-        <ol className="breadcrumb mb-0 small">
-          <li className="breadcrumb-item">
-            <Link href="/" className="text-decoration-none">
-              Dashboard
-            </Link>
-          </li>
-          <li className="breadcrumb-item active" aria-current="page">
-            Checklist Items
-          </li>
-        </ol>
-      </nav>
-
-      <header className="pb-3 mb-4 border-bottom">
-        <h1 className="h4 mb-1">Checklist Items</h1>
-        <p className="text-muted small mb-0">
-          Checklist items across your tasks.
-        </p>
-      </header>
+    <section aria-label="Checklist items" className="mb-2">
+      <h3 className="h6 mb-2">Checklist Items</h3>
 
       {error && (
-        <div className="alert alert-warning" role="alert">
+        <div className="alert alert-warning py-2 small" role="alert">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading checklist items...</span>
-          </div>
+        <div className="text-muted small" role="status">
+          Loading checklist items...
         </div>
-      ) : items.length === 0 ? (
-        <div className="alert alert-info" role="status">
+      ) : !error && items.length === 0 ? (
+        <div className="text-muted small" role="status">
           No checklist items found.
         </div>
-      ) : (
-        <div className="table-responsive">
-          <table className="table table-hover align-middle">
-            <thead>
-              <tr>
-                <th scope="col">Checklist item</th>
-                <th scope="col">Status</th>
-                <th scope="col">Task</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => {
-                const completed = isCompleted(item);
+      ) : !error ? (
+        <div className="d-flex flex-column gap-2">
+          {items.map((item) => {
+            const completed = isCompleted(item);
+            const itemId = String(item.id);
 
-                return (
-                  <tr key={item.id}>
-                    <td>{item.label || "Untitled checklist item"}</td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          completed ? "text-bg-success" : "text-bg-secondary"
-                        }`}
-                      >
-                        {completed ? "Completed" : "Not completed"}
-                      </span>
-                    </td>
-                    <td>
-                      {item.task_id ? (
-                        <Link href={`/tasks/${encodeURIComponent(item.task_id)}`}>
-                          View task
-                        </Link>
-                      ) : (
-                        "No task"
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+            return (
+              <div className="form-check" key={item.id}>
+                <input
+                  id={`checklist-item-${itemId}`}
+                  type="checkbox"
+                  className="form-check-input"
+                  checked={completed}
+                  disabled={updatingItemIds.includes(itemId)}
+                  onChange={(event) =>
+                    handleCompletionChange(item, event.target.checked)
+                  }
+                />
+                <label
+                  className="form-check-label"
+                  htmlFor={`checklist-item-${itemId}`}
+                >
+                  {item.label || "Untitled checklist item"}
+                </label>
+              </div>
+            );
+          })}
         </div>
-      )}
-    </div>
+      ) : null}
+    </section>
   );
 }

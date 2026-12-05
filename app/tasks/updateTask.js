@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
 import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
+import ChecklistItems from "../checklist-items/checklist-items";
 
 function getTaskFields(task) {
   const assignedTo =
@@ -203,6 +204,9 @@ export default function UpdateTask({ task, onUpdated }) {
             value={fields.assignedTo}
             onChange={updateField}
           />
+        </div>
+        <div className="col-12">
+          <ChecklistItems taskId={task.id} />
         </div>
         <div className="col-12">
           <label

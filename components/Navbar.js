@@ -8,7 +8,6 @@ const navItems = [
   { label: "Dashboard", href: "/" },
   { label: "Projects", href: "/projects" },
   { label: "Tasks", href: "/tasks" },
-  { label: "Checklist Items", href: "/checklist-items" },
   { label: "People", href: "/people" },
   { label: "Library", href: "/library" },
   { label: "About", href: "/about" },
