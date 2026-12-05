@@ -178,14 +178,14 @@ export default function UpdateTask({ task, onUpdated }) {
               />
             </div>
 
-            <div className={`modal-body ${styles.dialogBody}`}>
+            <div className={`modal-body ${styles.dialogBody} p-4`}>
               {error && (
                 <div className="alert alert-danger py-2 small" role="alert">
                   {error}
                 </div>
               )}
-              <div className="row g-3">
-                <div className="col-12 col-md-6">
+              <div className="row g-3 m-2 gap-2">
+                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-project-${task.id}`}
@@ -202,7 +202,7 @@ export default function UpdateTask({ task, onUpdated }) {
                     autoFocus
                   />
                 </div>
-                <div className="col-12 col-md-6">
+                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-name-${task.id}`}
@@ -218,7 +218,7 @@ export default function UpdateTask({ task, onUpdated }) {
                     required
                   />
                 </div>
-                <div className="col-12 col-md-4">
+                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-status-${task.id}`}
@@ -239,7 +239,7 @@ export default function UpdateTask({ task, onUpdated }) {
                     ))}
                   </select>
                 </div>
-                <div className="col-12 col-md-4">
+                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-due-date-${task.id}`}
@@ -255,7 +255,7 @@ export default function UpdateTask({ task, onUpdated }) {
                     onChange={updateField}
                   />
                 </div>
-                <div className="col-12 col-md-4">
+                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-assigned-to-${task.id}`}
