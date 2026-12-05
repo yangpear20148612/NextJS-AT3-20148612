@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "../../lib/api";
 import DeleteTask from "./deleteTask";
 import UpdateTask from "./updateTask";
@@ -99,7 +100,12 @@ export default function ListProjectTasks({ projectId }) {
               <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
                 <div>
                   <h3 className="h6 mb-1">
-                    {task.name || task.title || "Untitled Task"}
+                    <Link
+                      href={`/tasks/${encodeURIComponent(task.id)}`}
+                      className="text-dark text-decoration-none"
+                    >
+                      {task.name || task.title || "Untitled Task"}
+                    </Link>
                   </h3>
                   {task.description && (
                     <p className="text-muted small mb-0">{task.description}</p>

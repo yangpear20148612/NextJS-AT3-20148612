@@ -1,5 +1,9 @@
-import TaskBoard from "../TaskBoard";
+"use client";
 
-export default function TaskRoutePage() {
-  return <TaskBoard />;
+import { use } from "react";
+import ShowTask from "../showTask";
+
+export default function TaskRoutePage({ params }) {
+  const { id } = use(params);
+  return <ShowTask taskId={id} />;
 }

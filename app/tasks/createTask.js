@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import api from "../../lib/api";
+import { TASK_STATUS_OPTIONS } from "./taskStatus";
 
 // Normalize array payloads whether the API returns [...] or { data: [...] }
 function extractList(payload) {
@@ -19,7 +20,7 @@ export default function CreateTask({
   const [projectId, setProjectId] = useState(defaultProjectId);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [status, setStatus] = useState("pending");
+  const [status, setStatus] = useState("todo");
   const [dueDate, setDueDate] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
 
@@ -82,7 +83,7 @@ export default function CreateTask({
   const resetForm = () => {
     setName("");
     setDescription("");
-    setStatus("pending");
+    setStatus("todo");
     setDueDate("");
     setAssignedTo("");
     setError("");
@@ -117,7 +118,7 @@ export default function CreateTask({
         project_id: projectId.trim(),
         name: name.trim(),
         description: description.trim(),
-        status: status.trim() || "pending",
+        status: status.trim() || "todo",
         due_date: dueDate.trim() || null,
         assigned_to: assignedTo.trim() || null,
       };
@@ -223,9 +224,11 @@ export default function CreateTask({
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
               >
-                <option value="pending">pending</option>
-                <option value="in_progress">in_progress</option>
-                <option value="completed">completed</option>
+                {TASK_STATUS_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
 

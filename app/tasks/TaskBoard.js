@@ -7,39 +7,7 @@ import listAllTasks from "./listAllTasks";
 import DeleteTask from "./deleteTask";
 import CreateTask from "./createTask";
 import UpdateTask from "./updateTask";
-
-// Normalize various status shapes (string or boolean) into "todo", "in_progress", or "done"
-function normalizeStatus(task) {
-  if (task.completed === true || task.is_completed === true) {
-    return "done";
-  }
-
-  const raw = String(task.status || task.state || "todo")
-    .toLowerCase()
-    .trim()
-    .replace(/[\s-]+/g, "_");
-
-  if (
-    raw === "done" ||
-    raw === "completed" ||
-    raw === "complete" ||
-    raw === "closed"
-  ) {
-    return "done";
-  }
-
-  if (
-    raw === "in_progress" ||
-    raw === "inprogress" ||
-    raw === "doing" ||
-    raw === "active" ||
-    raw === "started"
-  ) {
-    return "in_progress";
-  }
-
-  return "todo";
-}
+import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
 
 // Inspect a task's due date and return a Bootstrap badge when overdue (or upcoming)
 function getDeadlineBadge(task, isDone) {
@@ -154,12 +122,7 @@ export default function TasksPage() {
         project_id: String(projectId),
         name: task.name ?? task.title ?? "",
         description: task.description ?? "",
-        status:
-          nextStatus === "todo"
-            ? "pending"
-            : nextStatus === "done"
-              ? "completed"
-              : nextStatus,
+        status: nextStatus,
         due_date: task.due_date ?? task.deadline ?? task.dueDate ?? null,
         assigned_to:
           typeof task.assigned_to === "object"
@@ -191,11 +154,11 @@ export default function TasksPage() {
   };
 
   // Group tasks into the three status sections
-  const todoTasks = tasks.filter((t) => normalizeStatus(t) === "todo");
+  const todoTasks = tasks.filter((t) => normalizeTaskStatus(t) === "todo");
   const inProgressTasks = tasks.filter(
-    (t) => normalizeStatus(t) === "in_progress",
+    (t) => normalizeTaskStatus(t) === "in_progress",
   );
-  const doneTasks = tasks.filter((t) => normalizeStatus(t) === "done");
+  const doneTasks = tasks.filter((t) => normalizeTaskStatus(t) === "done");
 
   const sections = [
     {
@@ -312,7 +275,7 @@ export default function TasksPage() {
 
                       const titleText =
                         task.title || task.name || "Untitled Task";
-                      const currentNormalized = normalizeStatus(task);
+                      const currentNormalized = normalizeTaskStatus(task);
                       const deadlineBadge = getDeadlineBadge(
                         task,
                         currentNormalized === "done",
@@ -353,9 +316,11 @@ export default function TasksPage() {
                                   handleStatusChange(task, e.target.value)
                                 }
                               >
-                                <option value="todo">To do</option>
-                                <option value="in_progress">In progress</option>
-                                <option value="done">Done</option>
+                                {TASK_STATUS_OPTIONS.map(({ value, label }) => (
+                                  <option key={value} value={value}>
+                                    {label}
+                                  </option>
+                                ))}
                               </select>
 
                               {deadlineBadge && (
@@ -363,6 +328,12 @@ export default function TasksPage() {
                                   {deadlineBadge.label}
                                 </span>
                               )}
+                              <Link
+                                href={`/tasks/${encodeURIComponent(task.id)}`}
+                                className="btn btn-outline-secondary btn-sm flex-shrink-0"
+                              >
+                                View
+                              </Link>
                               <UpdateTask
                                 task={task}
                                 onUpdated={(updatedTask) => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
+import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
 
 function getTaskFields(task) {
   const assignedTo =
@@ -13,7 +14,7 @@ function getTaskFields(task) {
     projectId: String(task.project_id || task.project?.id || ""),
     name: task.name || task.title || "",
     description: task.description || "",
-    status: task.status || "pending",
+    status: normalizeTaskStatus(task),
     dueDate: String(task.due_date || task.deadline || task.dueDate || "").slice(
       0,
       10,
@@ -21,12 +22,6 @@ function getTaskFields(task) {
     assignedTo: assignedTo ? String(assignedTo) : "",
   };
 }
-
-const statusOptions = [
-  ["pending", "Pending"],
-  ["in_progress", "In progress"],
-  ["completed", "Completed"],
-];
 
 export default function UpdateTask({ task, onUpdated }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -126,12 +121,6 @@ export default function UpdateTask({ task, onUpdated }) {
     );
   }
 
-  const availableStatuses = statusOptions.some(
-    ([value]) => value === fields.status,
-  )
-    ? statusOptions
-    : [[fields.status, fields.status.replace(/_/g, " ")], ...statusOptions];
-
   return (
     <form className="mt-3 p-3 border rounded bg-light" onSubmit={handleSubmit}>
       {error && (
@@ -177,7 +166,7 @@ export default function UpdateTask({ task, onUpdated }) {
             value={fields.status}
             onChange={updateField}
           >
-            {availableStatuses.map(([value, label]) => (
+            {TASK_STATUS_OPTIONS.map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>
