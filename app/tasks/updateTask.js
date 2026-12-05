@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../../lib/api";
 import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
 import ChecklistItems from "../checklist-items/checklist-items";
+import styles from "./UpdateTask.module.css";
 
 function getTaskFields(task) {
   const assignedTo =
@@ -29,10 +30,25 @@ export default function UpdateTask({ task, onUpdated }) {
   const [fields, setFields] = useState(() => getTaskFields(task));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const editButtonRef = useRef(null);
+  const dialogRef = useRef(null);
+  const restoreFocus = useRef(false);
 
   useEffect(() => {
     setFields(getTaskFields(task));
   }, [task]);
+
+  useEffect(() => {
+    if (isEditing) {
+      if (dialogRef.current && !dialogRef.current.open) {
+        dialogRef.current.showModal();
+      }
+      restoreFocus.current = true;
+    } else if (restoreFocus.current) {
+      editButtonRef.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [isEditing]);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -106,9 +122,10 @@ export default function UpdateTask({ task, onUpdated }) {
     onUpdated?.(updatedTask, acceptedMessage);
   };
 
-  if (!isEditing) {
-    return (
+  return (
+    <>
       <button
+        ref={editButtonRef}
         type="button"
         className="btn btn-outline-primary btn-sm flex-shrink-0"
         aria-label={`Edit ${task.name || task.title || "task"}`}
@@ -119,129 +136,182 @@ export default function UpdateTask({ task, onUpdated }) {
       >
         Edit
       </button>
-    );
-  }
 
-  return (
-    <form className="mt-3 p-3 border rounded bg-light" onSubmit={handleSubmit}>
-      {error && (
-        <div className="alert alert-danger py-2 small" role="alert">
-          {error}
-        </div>
+      {isEditing && (
+        <dialog
+          ref={dialogRef}
+          className={styles.dialog}
+          aria-labelledby={`edit-task-title-${task.id}`}
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!submitting) handleCancel();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              if (!submitting) handleCancel();
+            }
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !submitting) {
+              handleCancel();
+            }
+          }}
+        >
+          <form
+            className={`modal-content ${styles.dialogContent}`}
+            onSubmit={handleSubmit}
+          >
+            <div className={`modal-header ${styles.dialogHeader}`}>
+              <h2
+                className="modal-title fs-5"
+                id={`edit-task-title-${task.id}`}
+              >
+                Edit task
+              </h2>
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={handleCancel}
+                disabled={submitting}
+              />
+            </div>
+
+            <div className={`modal-body ${styles.dialogBody}`}>
+              {error && (
+                <div className="alert alert-danger py-2 small" role="alert">
+                  {error}
+                </div>
+              )}
+              <div className="row g-3">
+                <div className="col-12 col-md-6">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-project-${task.id}`}
+                  >
+                    Project ID
+                  </label>
+                  <input
+                    id={`task-project-${task.id}`}
+                    name="projectId"
+                    className="form-control"
+                    value={fields.projectId}
+                    onChange={updateField}
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="col-12 col-md-6">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-name-${task.id}`}
+                  >
+                    Task name
+                  </label>
+                  <input
+                    id={`task-name-${task.id}`}
+                    name="name"
+                    className="form-control"
+                    value={fields.name}
+                    onChange={updateField}
+                    required
+                  />
+                </div>
+                <div className="col-12 col-md-4">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-status-${task.id}`}
+                  >
+                    Status
+                  </label>
+                  <select
+                    id={`task-status-${task.id}`}
+                    name="status"
+                    className="form-select"
+                    value={fields.status}
+                    onChange={updateField}
+                  >
+                    {TASK_STATUS_OPTIONS.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-12 col-md-4">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-due-date-${task.id}`}
+                  >
+                    Due date
+                  </label>
+                  <input
+                    id={`task-due-date-${task.id}`}
+                    name="dueDate"
+                    type="date"
+                    className="form-control"
+                    value={fields.dueDate}
+                    onChange={updateField}
+                  />
+                </div>
+                <div className="col-12 col-md-4">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-assigned-to-${task.id}`}
+                  >
+                    Assigned to (User ID)
+                  </label>
+                  <input
+                    id={`task-assigned-to-${task.id}`}
+                    name="assignedTo"
+                    className="form-control"
+                    value={fields.assignedTo}
+                    onChange={updateField}
+                  />
+                </div>
+                <div className="col-12">
+                  <ChecklistItems taskId={task.id} />
+                </div>
+                <div className="col-12">
+                  <label
+                    className="form-label small"
+                    htmlFor={`task-description-${task.id}`}
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id={`task-description-${task.id}`}
+                    name="description"
+                    rows={3}
+                    className="form-control"
+                    value={fields.description}
+                    onChange={updateField}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={handleCancel}
+                disabled={submitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={submitting}
+              >
+                {submitting ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </dialog>
       )}
-      <div className="row g-2">
-        <div className="col-12 col-md-6">
-          <label className="form-label small" htmlFor={`task-project-${task.id}`}>
-            Project ID
-          </label>
-          <input
-            id={`task-project-${task.id}`}
-            name="projectId"
-            className="form-control form-control-sm"
-            value={fields.projectId}
-            onChange={updateField}
-            required
-          />
-        </div>
-        <div className="col-12 col-md-6">
-          <label className="form-label small" htmlFor={`task-name-${task.id}`}>
-            Task name
-          </label>
-          <input
-            id={`task-name-${task.id}`}
-            name="name"
-            className="form-control form-control-sm"
-            value={fields.name}
-            onChange={updateField}
-            required
-          />
-        </div>
-        <div className="col-12 col-md-4">
-          <label className="form-label small" htmlFor={`task-status-${task.id}`}>
-            Status
-          </label>
-          <select
-            id={`task-status-${task.id}`}
-            name="status"
-            className="form-select form-select-sm"
-            value={fields.status}
-            onChange={updateField}
-          >
-            {TASK_STATUS_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="col-12 col-md-4">
-          <label
-            className="form-label small"
-            htmlFor={`task-due-date-${task.id}`}
-          >
-            Due date
-          </label>
-          <input
-            id={`task-due-date-${task.id}`}
-            name="dueDate"
-            type="date"
-            className="form-control form-control-sm"
-            value={fields.dueDate}
-            onChange={updateField}
-          />
-        </div>
-        <div className="col-12 col-md-4">
-          <label
-            className="form-label small"
-            htmlFor={`task-assigned-to-${task.id}`}
-          >
-            Assigned to (user ID)
-          </label>
-          <input
-            id={`task-assigned-to-${task.id}`}
-            name="assignedTo"
-            className="form-control form-control-sm"
-            value={fields.assignedTo}
-            onChange={updateField}
-          />
-        </div>
-        <div className="col-12">
-          <ChecklistItems taskId={task.id} />
-        </div>
-        <div className="col-12">
-          <label
-            className="form-label small"
-            htmlFor={`task-description-${task.id}`}
-          >
-            Description
-          </label>
-          <textarea
-            id={`task-description-${task.id}`}
-            name="description"
-            rows={2}
-            className="form-control form-control-sm"
-            value={fields.description}
-            onChange={updateField}
-          />
-        </div>
-      </div>
-      <div className="d-flex gap-2 mt-3">
-        <button
-          type="submit"
-          className="btn btn-primary btn-sm"
-          disabled={submitting}
-        >
-          {submitting ? "Saving..." : "Save changes"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline-secondary btn-sm"
-          onClick={handleCancel}
-          disabled={submitting}
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    </>
   );
 }

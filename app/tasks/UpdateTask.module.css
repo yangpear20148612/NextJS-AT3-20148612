@@ -1,0 +1,35 @@
+.dialog {
+  width: min(52rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--bs-modal-border-radius, 0.5rem);
+  background-color: #fff;
+  color: var(--bs-body-color);
+}
+
+.dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.dialogContent {
+  max-height: calc(100dvh - 2rem);
+  border-radius: inherit;
+  background-color: #fff;
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  background-color: #fff;
+}
+
+.dialogBody {
+  overflow-y: auto;
+}
