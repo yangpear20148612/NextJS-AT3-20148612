@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logout } from "../lib/auth";
 
 const navItems = [
   { label: "Dashboard", href: "/" },
@@ -40,11 +41,35 @@ function BrandHeader() {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  if (pathname === "/login") {
+    return null;
+  }
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    setLogoutError("");
+
+    try {
+      await logout();
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      setLogoutError(
+        error.response?.data?.message || "Could not log out. Please try again.",
+      );
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -69,6 +94,11 @@ export default function Navbar() {
 
         {mobileOpen && (
           <aside className="mt-2 pt-2 border-top">
+            {logoutError && (
+              <div className="alert alert-danger py-2 small" role="alert">
+                {logoutError}
+              </div>
+            )}
             <nav
               aria-label="Mobile navigation"
               className="nav flex-column gap-1"
@@ -88,6 +118,14 @@ export default function Navbar() {
                 </Link>
               ))}
             </nav>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm mt-2"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? "Signing out..." : "Log out"}
+            </button>
           </aside>
         )}
       </div>
@@ -118,6 +156,19 @@ export default function Navbar() {
             </Link>
           ))}
         </nav>
+        {logoutError && (
+          <div className="alert alert-danger py-2 small mt-3" role="alert">
+            {logoutError}
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm mt-auto"
+          onClick={handleLogout}
+          disabled={loggingOut}
+        >
+          {loggingOut ? "Signing out..." : "Log out"}
+        </button>
       </aside>
     </>
   );
