@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import api from "../../lib/api";
+
+function extractMilestones(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+
+  throw new Error(
+    "The milestones endpoint returned an unexpected response format.",
+  );
+}
+
+export default function ListAllMilestones() {
+  const [milestones, setMilestones] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMilestones() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await api.get("/milestones");
+        const allMilestones = extractMilestones(response.data);
+
+        if (active) {
+          setMilestones(allMilestones);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              err.message ||
+              "Could not load milestones.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadMilestones();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <div className="alert alert-warning mb-0" role="alert">
+        {error}
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading milestones...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (milestones.length === 0) {
+    return (
+      <div className="alert alert-light border text-muted small mb-0">
+        No milestones found in this workspace.
+      </div>
+    );
+  }
+
+  return (
+    <ul className="list-group">
+      {milestones.map((milestone) => (
+        <li key={milestone.id} className="list-group-item px-3 py-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div className="flex-grow-1">
+              <h2 className="h6 mb-1">
+                {milestone.title || "Untitled Milestone"}
+              </h2>
+              {milestone.description && (
+                <p className="text-muted small mb-2">
+                  {milestone.description}
+                </p>
+              )}
+              <div className="d-flex flex-wrap gap-3">
+                {milestone.project ? (
+                  milestone.project.id ? (
+                    <Link
+                      href={`/projects/${encodeURIComponent(
+                        milestone.project.id,
+                      )}`}
+                      className="small text-decoration-none"
+                    >
+                      {milestone.project.name ||
+                        milestone.project.title ||
+                        "View project"}
+                    </Link>
+                  ) : (
+                    <span className="text-muted small">
+                      {milestone.project.name || "Project"}
+                    </span>
+                  )
+                ) : (
+                  <span className="text-muted small">No project assigned</span>
+                )}
+                {milestone.workspace?.name && (
+                  <span className="text-muted small">
+                    {milestone.workspace.name}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              {milestone.due_date && (
+                <span className="text-muted small">
+                  Due {milestone.due_date}
+                </span>
+              )}
+              {milestone.completed_at && (
+                <span className="badge text-bg-success">Completed</span>
+              )}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
+import CreateMilestone from "./createMilestone";
+import DeleteMilestone from "./deleteMilestone";
 
 function extractMilestones(payload) {
   if (Array.isArray(payload)) {
     return payload;
   }
-
 
   if (Array.isArray(payload?.data)) {
     return payload.data;
@@ -18,10 +19,14 @@ function extractMilestones(payload) {
   );
 }
 
-export default function ListProjectMilestones({ projectId }) {
+export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
   const [milestones, setMilestones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [message, setMessage] = useState("");
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -59,65 +64,111 @@ export default function ListProjectMilestones({ projectId }) {
     return () => {
       active = false;
     };
-  }, [projectId]);
-
-  if (error) {
-    return (
-      <div className="alert alert-warning small mb-0" role="alert">
-        {error}
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="text-center py-3">
-        <div
-          className="spinner-border spinner-border-sm text-primary"
-          role="status"
-        >
-          <span className="visually-hidden">Loading project milestones...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (milestones.length === 0) {
-    return (
-      <p className="text-muted small mb-0">
-        No milestones found for this project.
-      </p>
-    );
-  }
+  }, [projectId, refreshKey]);
 
   return (
-    <ul className="list-group list-group-flush">
-      {milestones.map((milestone) => (
-        <li key={milestone.id} className="list-group-item px-0 py-3">
-          <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
-            <div>
-              <h4 className="h6 mb-1">
-                {milestone.title || "Untitled Milestone"}
-              </h4>
-              {milestone.description && (
-                <p className="text-muted small mb-0">
-                  {milestone.description}
-                </p>
-              )}
-            </div>
-            <div className="d-flex flex-wrap align-items-center gap-2">
-              {milestone.due_date && (
-                <span className="text-muted small">
-                  Due {milestone.due_date}
-                </span>
-              )}
-              {milestone.completed_at && (
-                <span className="badge text-bg-success">Completed</span>
-              )}
-            </div>
+    <>
+      <div className="d-flex justify-content-end mb-2">
+        <button
+          type="button"
+          className="btn btn-outline-primary btn-sm"
+          onClick={() => {
+            setShowCreateForm((isVisible) => !isVisible);
+            setMessage("");
+          }}
+        >
+          {showCreateForm ? "Cancel" : "Add milestone"}
+        </button>
+      </div>
+
+      {message && (
+        <div className="alert alert-success py-2 small" role="status">
+          {message}
+        </div>
+      )}
+
+      {actionError && (
+        <div className="alert alert-warning py-2 small" role="alert">
+          {actionError}
+        </div>
+      )}
+
+      {showCreateForm && (
+        <CreateMilestone
+          projectId={projectId}
+          workspaceId={workspaceId}
+          onCancel={() => setShowCreateForm(false)}
+          onCreated={(acceptedMessage) => {
+            setActionError("");
+            setMessage(acceptedMessage);
+            setShowCreateForm(false);
+            setRefreshKey((key) => key + 1);
+          }}
+        />
+      )}
+
+      {error ? (
+        <div className="alert alert-warning small mb-0" role="alert">
+          {error}
+        </div>
+      ) : loading ? (
+        <div className="text-center py-3">
+          <div
+            className="spinner-border spinner-border-sm text-primary"
+            role="status"
+          >
+            <span className="visually-hidden">
+              Loading project milestones...
+            </span>
           </div>
-        </li>
-      ))}
-    </ul>
+        </div>
+      ) : milestones.length === 0 ? (
+        <p className="text-muted small mb-0">
+          No milestones found for this project.
+        </p>
+      ) : (
+        <ul className="list-group list-group-flush">
+          {milestones.map((milestone) => (
+            <li key={milestone.id} className="list-group-item px-0 py-3">
+              <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div>
+                  <h4 className="h6 mb-1">
+                    {milestone.title || "Untitled Milestone"}
+                  </h4>
+                  {milestone.description && (
+                    <p className="text-muted small mb-0">
+                      {milestone.description}
+                    </p>
+                  )}
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  {milestone.due_date && (
+                    <span className="text-muted small">
+                      Due {milestone.due_date}
+                    </span>
+                  )}
+                  {milestone.completed_at && (
+                    <span className="badge text-bg-success">Completed</span>
+                  )}
+                  <DeleteMilestone
+                    milestone={milestone}
+                    onDeleted={(acceptedMessage, deletedId) => {
+                      setMilestones((currentMilestones) =>
+                        currentMilestones.filter(
+                          (item) => item.id !== deletedId,
+                        ),
+                      );
+                      setActionError("");
+                      setMessage(acceptedMessage);
+                    }}
+                    onError={setActionError}
+                  />
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

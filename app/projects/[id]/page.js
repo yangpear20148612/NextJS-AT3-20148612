@@ -148,7 +148,12 @@ export default function ProjectDetailPage({ params }) {
               <div className="card shadow-sm h-100">
                 <div className="card-body milestone-sect">
                   <h3 className="h6 fw-semibold">Upcoming Milestones</h3>
-                  <ListProjectMilestones projectId={id} />
+                  <ListProjectMilestones
+                    projectId={id}
+                    workspaceId={
+                      project?.workspace_id || project?.workspace?.id || ""
+                    }
+                  />
                 </div>
               </div>
             </div>

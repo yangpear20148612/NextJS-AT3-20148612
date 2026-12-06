@@ -9,7 +9,7 @@ const collectionMethods = {
   projects: ["GET", "POST"],
   tasks: ["GET", "POST"],
   "checklist-items": ["GET", "POST"],
-  milestones: ["GET"],
+  milestones: ["GET", "POST"],
   comments: ["GET"],
   users: ["GET"],
   people: ["GET"],
@@ -40,6 +40,10 @@ function isAllowedEndpoint(segments, method) {
       Object.prototype.hasOwnProperty.call(collectionMethods, segments[0]) &&
       collectionMethods[segments[0]].includes(method)
     );
+  }
+
+  if (segments.length === 2 && segments[0] === "milestones") {
+    return method === "DELETE";
   }
 
   if (segments.length === 2 && itemResources.has(segments[0])) {
