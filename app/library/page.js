@@ -2,56 +2,152 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import api from "../../lib/api";
+import CreateAttachment from "./createAttachment";
+import DeleteAttachment from "./deleteAttachment";
+import listAllAttachments from "./listAllAttachments";
+
+function getAttachmentProjectId(attachment) {
+  return String(attachment.project_id || attachment.project?.id || "");
+}
+
+function getAttachmentAssigneeId(attachment) {
+  const assignedTo = attachment.assigned_to;
+  return assignedTo && typeof assignedTo === "object"
+    ? String(assignedTo.id || "")
+    : String(assignedTo || "");
+}
+
+function sameAttachmentData(left, right) {
+  return (
+    getAttachmentProjectId(left) === getAttachmentProjectId(right) &&
+    String(left.name || left.title || left.file_name || "") ===
+      String(right.name || right.title || right.file_name || "") &&
+    String(left.description || "") === String(right.description || "") &&
+    String(left.status || "") === String(right.status || "") &&
+    String(left.due_date || "").slice(0, 10) ===
+      String(right.due_date || "").slice(0, 10) &&
+    getAttachmentAssigneeId(left) === getAttachmentAssigneeId(right)
+  );
+}
+
+function mergeFetchedAttachments(serverAttachments, currentAttachments) {
+  const localAttachments = currentAttachments.filter(
+    (attachment) => attachment._localCreated,
+  );
+  const retainedLocalAttachments = localAttachments.filter(
+    (localAttachment) => {
+      if (
+        !localAttachment._optimistic &&
+        serverAttachments.some(
+          (attachment) =>
+            String(attachment.id) === String(localAttachment.id),
+        )
+      ) {
+        return false;
+      }
+
+      if (!localAttachment._optimistic) {
+        return true;
+      }
+
+      const matchingServerCount = serverAttachments.filter((attachment) =>
+        sameAttachmentData(attachment, localAttachment),
+      ).length;
+      return matchingServerCount <= localAttachment._existingMatches;
+    },
+  );
+
+  return [...retainedLocalAttachments, ...serverAttachments];
+}
 
 export default function LibraryPage() {
-  // Store library resources/items returned by the API
-  const [items, setItems] = useState([]);
-  // Optional lookup map of project ID -> project name/title if items belong to a project
-  const [projectsById, setProjectsById] = useState({});
+  const [attachments, setAttachments] = useState([]);
+  const [isCreatingAttachment, setIsCreatingAttachment] = useState(false);
+  const [success, setSuccess] = useState("");
   // Track initial loading state and API errors
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   // Fetch library items when the page loads
   useEffect(() => {
+    let active = true;
+
     async function fetchLibrary() {
       setLoading(true);
       setError("");
 
       try {
-        // Adjust "/library" if your Laravel route uses another path (such as "/resources" or "/files")
-        const res = await api.get("/library");
-        const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
-        setItems(list);
-
-        // Fetch projects separately so project labels work when available
-        try {
-          const projRes = await api.get("/projects");
-          const projList = Array.isArray(projRes.data)
-            ? projRes.data
-            : projRes.data?.data || [];
-          const map = {};
-          for (const proj of projList) {
-            map[String(proj.id)] =
-              proj.name || proj.title || "Untitled Project";
-          }
-          setProjectsById(map);
-        } catch {
-          setProjectsById({});
+        const attachmentList = await listAllAttachments();
+        if (active) {
+          setAttachments((currentAttachments) =>
+            mergeFetchedAttachments(attachmentList, currentAttachments),
+          );
         }
       } catch (err) {
-        setError(
-          err.response?.data?.message ||
-            "Failed to load library items from the API.",
-        );
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              err.message ||
+              "Failed to load attachments from the API.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     fetchLibrary();
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleAttachmentCreated = async (message, createdAttachment) => {
+    const hasServerId = Boolean(createdAttachment.id);
+    const newAttachment = {
+      ...createdAttachment,
+      id: createdAttachment.id || `pending-${Date.now()}`,
+      _optimistic: !hasServerId,
+      _localCreated: true,
+      _existingMatches: attachments.filter((attachment) =>
+        sameAttachmentData(attachment, createdAttachment),
+      ).length,
+      created_at: createdAttachment.created_at || new Date().toISOString(),
+    };
+
+    setAttachments((currentAttachments) => [
+      newAttachment,
+      ...currentAttachments,
+    ]);
+    setSuccess(message);
+    setError("");
+    setIsCreatingAttachment(false);
+
+    try {
+      const refreshedAttachments = await listAllAttachments();
+      setAttachments((currentAttachments) =>
+        mergeFetchedAttachments(refreshedAttachments, currentAttachments),
+      );
+    } catch (refreshError) {
+      setError(
+        refreshError.response?.data?.message ||
+          "The attachment was created and is shown here, but the list could not be refreshed.",
+      );
+    }
+  };
+
+  const handleAttachmentDeleted = (message, attachmentId) => {
+    setAttachments((currentAttachments) =>
+      currentAttachments.filter(
+        (attachment) => String(attachment.id) !== String(attachmentId),
+      ),
+    );
+    setError("");
+    setSuccess(message);
+  };
 
   return (
     <div className="container-fluid py-3">
@@ -70,12 +166,38 @@ export default function LibraryPage() {
       </nav>
 
       {/* Page header */}
-      <header className="pb-3 mb-4 border-bottom">
-        <h1 className="h4 mb-1">Library</h1>
-        <p className="text-muted small mb-0">
-          Shared files, notes, and reference resources across your workspace.
-        </p>
+      <header className="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-4 border-bottom">
+        <div>
+          <h1 className="h4 mb-1">Library</h1>
+          <p className="text-muted small mb-0">
+            Shared files and attachments across your workspace.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={loading}
+          onClick={() => {
+            setIsCreatingAttachment((isOpen) => !isOpen);
+            setSuccess("");
+          }}
+        >
+          {isCreatingAttachment ? "Close form" : "+ New attachment"}
+        </button>
       </header>
+
+      {success && (
+        <div className="alert alert-success py-2 small" role="status">
+          {success}
+        </div>
+      )}
+
+      {isCreatingAttachment && (
+        <CreateAttachment
+          onCreated={handleAttachmentCreated}
+          onCancel={() => setIsCreatingAttachment(false)}
+        />
+      )}
 
       {/* Error banner if the API request fails */}
       {error && (
@@ -84,7 +206,7 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {/* Library items list */}
+      {/* Attachment list */}
       <div className="library-list-section">
         {loading ? (
           <div className="text-center py-5">
@@ -92,92 +214,99 @@ export default function LibraryPage() {
               <span className="visually-hidden">Loading...</span>
             </div>
           </div>
-        ) : items.length === 0 ? (
+        ) : attachments.length === 0 ? (
           <div className="alert alert-light border text-muted small">
-            No items in the library yet.
+            No attachments found in this workspace.
           </div>
         ) : (
-          <ul className="list-group">
-            {items.map((item, index) => {
-              // Support common field names returned by Laravel resources
-              const title =
-                item.title || item.name || item.file_name || "Untitled Item";
-              const description = item.description || item.summary || "";
-              const category =
-                item.type || item.category || item.mime_type || "";
-              const projectId = item.project_id || item.project?.id;
-              const projectName =
-                item.project?.name ||
-                item.project?.title ||
-                (projectId ? projectsById[String(projectId)] : null);
-              const resourceUrl = item.url || item.file_url || item.link || "";
-
-              return (
-                <li
-                  key={item.id ?? index}
-                  className="list-group-item d-flex justify-content-between align-items-start gap-3 px-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <span className="fw-semibold text-dark text-truncate">
-                        {title}
-                      </span>
-                      {category && (
-                        <span className="badge rounded-pill text-bg-light border text-secondary">
-                          {category}
-                        </span>
-                      )}
-                    </div>
-
-                    {description && (
-                      <p className="text-muted small mb-1 mt-1">
-                        {description}
-                      </p>
-                    )}
-
-                    {(projectName || item.updated_at || item.created_at) && (
-                      <div className="text-muted small">
-                        {projectName && <span>Project: {projectName}</span>}
-                        {projectName &&
-                          (item.updated_at || item.created_at) &&
-                          " · "}
-                        {(item.updated_at || item.created_at) && (
-                          <span>
-                            {
-                              String(item.updated_at || item.created_at).split(
-                                "T",
-                              )[0]
-                            }
+          <div className="table-responsive">
+            <table className="table table-hover align-middle bg-white border">
+              <thead className="table-light">
+                <tr>
+                  <th scope="col">Attachment</th>
+                  <th scope="col">Type / status</th>
+                  <th scope="col">Added</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attachments.map((item, index) => {
+                  const title =
+                    item.file_name ||
+                    item.name ||
+                    item.title ||
+                    item.filename ||
+                    "Untitled attachment";
+                  const description = item.description || item.summary || "";
+                  const typeOrStatus = String(
+                    item.mime_type ||
+                      item.type ||
+                      item.category ||
+                      item.extension ||
+                      item.status ||
+                      "—",
+                  );
+                  const added =
+                    item.created?.human ||
+                    item.created?.string ||
+                    (typeof item.created === "string"
+                      ? item.created
+                      : null) ||
+                    item.created_at ||
+                    item.updated_at;
+                  return (
+                    <tr key={item.id ?? index}>
+                      <td>
+                        <div className="d-flex flex-wrap align-items-center gap-2">
+                          <span className="fw-semibold">{title}</span>
+                          {item._optimistic && (
+                            <span className="badge text-bg-info">Just added</span>
+                          )}
+                        </div>
+                        {description && (
+                          <div
+                            className="text-muted small text-truncate"
+                            style={{ maxWidth: "32rem" }}
+                          >
+                            {description}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {item.status ? (
+                          <span className="badge text-bg-light border text-dark">
+                            {typeOrStatus.replace(/_/g, " ")}
+                          </span>
+                        ) : (
+                          <span className="text-muted small">
+                            {typeOrStatus}
                           </span>
                         )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Link to external file/URL if provided, or to its related project */}
-                  {resourceUrl ? (
-                    <a
-                      href={resourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-outline-secondary btn-sm flex-shrink-0"
-                    >
-                      Open
-                    </a>
-                  ) : (
-                    projectId && (
-                      <Link
-                        href={`/projects/${projectId}`}
-                        className="btn btn-outline-secondary btn-sm flex-shrink-0"
-                      >
-                        Project
-                      </Link>
-                    )
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      </td>
+                      <td className="text-muted small">
+                        {item._optimistic
+                          ? "Just now"
+                          : added
+                            ? String(added).split("T")[0]
+                            : "—"}
+                      </td>
+                      <td>
+                        {item._optimistic ? (
+                          <span className="text-muted small">Syncing</span>
+                        ) : (
+                          <DeleteAttachment
+                            attachment={item}
+                            onDeleted={handleAttachmentDeleted}
+                            onError={setError}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -14,6 +14,7 @@ const collectionMethods = {
   users: ["GET"],
   people: ["GET"],
   library: ["GET"],
+  attachments: ["GET", "POST"],
 };
 
 const itemResources = new Set(["projects", "tasks", "checklist-items"]);
@@ -44,6 +45,10 @@ function isAllowedEndpoint(segments, method) {
 
   if (segments.length === 2 && segments[0] === "milestones") {
     return method === "GET" || method === "DELETE";
+  }
+
+  if (segments.length === 2 && segments[0] === "attachments") {
+    return method === "DELETE";
   }
 
   if (segments.length === 2 && segments[0] === "comments") {
