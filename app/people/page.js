@@ -137,10 +137,10 @@ export default function PeoplePage() {
         }}
       >
         {selectedUser && (
-          <div className="modal-content">
-            <div className="modal-header">
+          <div className={`card shadow-sm ${styles.card}`}>
+            <div className="card-header bg-white d-flex justify-content-between align-items-center gap-3">
               <h2
-                className="modal-title fs-5"
+                className="h5 mb-0"
                 id="people-user-dialog-title"
               >
                 {selectedUser.name || "User details"}
@@ -152,18 +152,22 @@ export default function PeoplePage() {
                 onClick={() => setSelectedUser(null)}
               />
             </div>
-            <div className="modal-body">
-              <h3 className="h6 text-muted">Email address</h3>
+            <div className="card-body">
+              <h3 className="form-label small text-muted mb-1">
+                Email address
+              </h3>
               {selectedEmail ? (
-                <a href={`mailto:${selectedEmail}`}>{selectedEmail}</a>
+                <a href={`mailto:${selectedEmail}`} className="text-break">
+                  {selectedEmail}
+                </a>
               ) : (
                 <p className="mb-0 text-muted">No email address available.</p>
               )}
             </div>
-            <div className="modal-footer">
+            <div className="card-footer bg-white d-flex justify-content-end">
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-outline-secondary btn-sm"
                 onClick={() => setSelectedUser(null)}
               >
                 Close

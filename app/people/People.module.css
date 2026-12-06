@@ -3,13 +3,19 @@
   max-width: none;
   margin: auto;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
-  border-radius: var(--bs-modal-border-radius, 0.5rem);
-  background-color: #fff;
+  background: transparent;
   color: var(--bs-body-color);
 }
 
 .dialog::backdrop {
   background: rgb(15 23 42 / 55%);
+}
+
+.card {
+  overflow: hidden;
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-card-border-radius, 0.375rem);
+  background-color: var(--bs-card-bg, #fff);
 }
