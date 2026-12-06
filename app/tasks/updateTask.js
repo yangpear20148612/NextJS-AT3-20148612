@@ -187,9 +187,6 @@ export default function UpdateTask({ task, onUpdated }) {
               )}
               <div className="row g-3 m-2 gap-2">
                 <div className="col-12">
-                  <ListTaskComments taskId={task.id} />
-                </div>
-                <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-project-${task.id}`}
@@ -292,6 +289,9 @@ export default function UpdateTask({ task, onUpdated }) {
                     value={fields.description}
                     onChange={updateField}
                   />
+                </div>
+                <div className="col-12">
+                  <ListTaskComments taskId={task.id} />
                 </div>
               </div>
             </div>
