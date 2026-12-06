@@ -19,7 +19,7 @@ function extractMilestones(payload) {
   );
 }
 
-export default function ListAllMilestones() {
+export default function ListAllMilestones({ refreshKey = 0 }) {
   const [milestones, setMilestones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,7 +59,7 @@ export default function ListAllMilestones() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   if (error) {
     return (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import CreateProject from "./createProject";
 import ListProjects from "./listProjects";
 import ListAllMilestones from "../milestones/listAllMilestones";
+import CreateMilestone from "../milestones/createMilestone";
 
 export default function ProjectsPage() {
   const listRef = useRef(null);
@@ -14,6 +15,8 @@ export default function ProjectsPage() {
 
   // Toggle visibility of the modular CreateProject form
   const [isCreating, setIsCreating] = useState(false);
+  const [isCreatingMilestone, setIsCreatingMilestone] = useState(false);
+  const [milestoneRefreshKey, setMilestoneRefreshKey] = useState(0);
 
   // Display 202 / API acceptance feedback for 4 seconds
   const [statusMessage, setStatusMessage] = useState("");
@@ -31,10 +34,11 @@ export default function ProjectsPage() {
   }, [statusMessage]);
 
   const selectTab = (tab) => {
-    setActiveTab(tab);
-    if (tab === "milestones") {
+    if (tab !== activeTab) {
       setIsCreating(false);
+      setIsCreatingMilestone(false);
     }
+    setActiveTab(tab);
   };
 
   const handleTabKeyDown = (event) => {
@@ -86,13 +90,23 @@ export default function ProjectsPage() {
           </p>
         </div>
 
-        {activeTab === "projects" && (
+        {activeTab === "projects" ? (
           <button
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => setIsCreating((prev) => !prev)}
           >
             {isCreating ? "Close form" : "+ New project"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              setIsCreatingMilestone((isOpen) => !isOpen)
+            }
+          >
+            {isCreatingMilestone ? "Close form" : "+ Add milestone"}
           </button>
         )}
       </header>
@@ -189,7 +203,28 @@ export default function ProjectsPage() {
           aria-labelledby="milestones-tab"
           tabIndex={0}
         >
-          {activeTab === "milestones" && <ListAllMilestones />}
+          {activeTab === "milestones" && (
+            <>
+              {isCreatingMilestone && (
+                <CreateMilestone
+                  onCreated={(acceptedMessage) => {
+                    setStatusMessage(
+                      acceptedMessage || "Milestone creation accepted.",
+                    );
+                    setIsCreatingMilestone(false);
+                    setMilestoneRefreshKey((key) => key + 1);
+                  }}
+                  onCancel={() => setIsCreatingMilestone(false)}
+                />
+              )}
+              {statusMessage && (
+                <div className="alert alert-success" role="status">
+                  {statusMessage}
+                </div>
+              )}
+              <ListAllMilestones refreshKey={milestoneRefreshKey} />
+            </>
+          )}
         </section>
       </div>
     </div>

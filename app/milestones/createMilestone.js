@@ -3,12 +3,28 @@
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
 
+function extractProjects(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+
+  throw new Error("The projects endpoint returned an unexpected response format.");
+}
+
 export default function CreateMilestone({
-  projectId,
+  projectId = "",
   workspaceId = "",
   onCreated,
   onCancel,
 }) {
+  const [selectedProjectId, setSelectedProjectId] = useState(projectId);
+  const [projects, setProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(!projectId);
+  const [projectLoadError, setProjectLoadError] = useState("");
   const [workspace, setWorkspace] = useState(workspaceId);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -18,11 +34,56 @@ export default function CreateMilestone({
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setSelectedProjectId(projectId);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (projectId) {
+      return;
+    }
+
+    let active = true;
+
+    async function loadProjects() {
+      try {
+        const response = await api.get("/projects");
+        const projectList = extractProjects(response.data);
+        if (active) {
+          setProjects(projectList);
+        }
+      } catch (err) {
+        if (active) {
+          setProjectLoadError(
+            err.response?.data?.message ||
+              err.message ||
+              "Could not load projects.",
+          );
+        }
+      } finally {
+        if (active) {
+          setProjectsLoading(false);
+        }
+      }
+    }
+
+    loadProjects();
+
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
     setWorkspace(workspaceId);
   }, [workspaceId]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (!selectedProjectId.trim()) {
+      setError("Please enter a project ID.");
+      return;
+    }
 
     if (!workspace.trim()) {
       setError("Please enter a workspace ID.");
@@ -39,7 +100,7 @@ export default function CreateMilestone({
 
     try {
       const response = await api.post("/milestones", {
-        project_id: projectId,
+        project_id: selectedProjectId.trim(),
         workspace_id: workspace.trim(),
         title: title.trim(),
         description: description.trim(),
@@ -74,6 +135,70 @@ export default function CreateMilestone({
         )}
 
         <form onSubmit={handleSubmit}>
+          {!projectId && (
+            <div className="mb-3">
+              <label
+                htmlFor="create-milestone-project"
+                className="form-label small"
+              >
+                Project
+              </label>
+              {projectsLoading ? (
+                <select
+                  id="create-milestone-project"
+                  className="form-select form-select-sm"
+                  value=""
+                  disabled
+                >
+                  <option>Loading projects...</option>
+                </select>
+              ) : projects.length > 0 ? (
+                <select
+                  id="create-milestone-project"
+                  className="form-select form-select-sm"
+                  value={selectedProjectId}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    const selectedProject = projects.find(
+                      (item) => String(item.id) === id,
+                    );
+                    setSelectedProjectId(id);
+                    setWorkspace(
+                      selectedProject?.workspace_id ||
+                        selectedProject?.workspace?.id ||
+                        "",
+                    );
+                  }}
+                  required
+                >
+                  <option value="">Select a project...</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name || project.title || project.id}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="create-milestone-project"
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={selectedProjectId}
+                  onChange={(event) =>
+                    setSelectedProjectId(event.target.value)
+                  }
+                  placeholder="Enter project ID"
+                  required
+                />
+              )}
+              {projectLoadError && (
+                <div className="form-text text-warning">
+                  Could not load projects. Enter the project ID manually.
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mb-3">
             <label
               htmlFor="create-milestone-workspace"
