@@ -105,9 +105,6 @@ export default function ProjectDetailPage({ params }) {
       <header className="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
         <div>
           <h1 className="h4 mb-1">{loading ? "Project Details" : title}</h1>
-          <p className="text-muted small mb-0">
-            Project ID: <code>{id}</code>
-          </p>
         </div>
 
         <Link href="/projects" className="btn btn-outline-secondary btn-sm">

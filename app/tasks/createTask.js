@@ -8,7 +8,13 @@ import { TASK_STATUS_OPTIONS } from "./taskStatus";
 function extractList(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.data)) return payload.data;
-  return [];
+  throw new Error("The options endpoint returned an unexpected response.");
+}
+
+function getUserLabel(user) {
+  const email =
+    typeof user?.email === "string" ? user.email : user?.email?.address;
+  return user?.name || email || "Unnamed user";
 }
 
 export default function CreateTask({
@@ -17,7 +23,7 @@ export default function CreateTask({
   onCancel,
 }) {
   // Controlled fields matching POST {{base_url}}/tasks
-  const [projectId, setProjectId] = useState(defaultProjectId);
+  const [projectId, setProjectId] = useState(String(defaultProjectId || ""));
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("todo");
@@ -27,6 +33,7 @@ export default function CreateTask({
   // Optional dropdown options loaded from API for convenience
   const [projects, setProjects] = useState([]);
   const [users, setUsers] = useState([]);
+  const [optionsError, setOptionsError] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -34,26 +41,27 @@ export default function CreateTask({
   // Keep projectId synced if parent passes a defaultProjectId
   useEffect(() => {
     if (defaultProjectId) {
-      setProjectId(defaultProjectId);
+      setProjectId(String(defaultProjectId));
     }
   }, [defaultProjectId]);
 
-  // Load projects (and users if available) so user can pick or type IDs
+  // Load named options while retaining IDs only as the submitted values.
   useEffect(() => {
     let active = true;
 
     async function loadOptions() {
+      const optionErrors = [];
       try {
         const projRes = await api.get("/projects");
+        const list = extractList(projRes.data);
         if (active) {
-          const list = extractList(projRes.data);
           setProjects(list);
           if (!defaultProjectId && list.length > 0) {
             setProjectId((prev) => prev || String(list[0].id));
           }
         }
       } catch {
-        // Fallback: user can still enter project_id manually
+        optionErrors.push("Could not load projects. Reopen the form to retry.");
       }
 
       try {
@@ -68,8 +76,14 @@ export default function CreateTask({
             setUsers(extractList(peopleRes.data));
           }
         } catch {
-          // Fallback: user can enter assigned_to ID manually
+          optionErrors.push(
+            "Could not load assignees. You can still create an unassigned task.",
+          );
         }
+      }
+
+      if (active) {
+        setOptionsError(optionErrors.join(" "));
       }
     }
 
@@ -100,7 +114,7 @@ export default function CreateTask({
     e.preventDefault();
 
     if (!projectId.trim()) {
-      setError("Please select or enter a project ID.");
+      setError("Please select a project.");
       return;
     }
 
@@ -152,6 +166,11 @@ export default function CreateTask({
             {error}
           </div>
         )}
+        {optionsError && (
+          <div className="alert alert-warning py-2 small" role="alert">
+            {optionsError}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="row g-3">
@@ -163,32 +182,29 @@ export default function CreateTask({
               >
                 Project
               </label>
-              {projects.length > 0 ? (
-                <select
-                  id="create-task-project"
-                  className="form-select form-select-sm"
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  required
-                >
-                  <option value="">Select a project...</option>
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id}>
-                      {proj.name || proj.title || proj.id}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="create-task-project"
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Enter project ID"
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  required
-                />
-              )}
+              <select
+                id="create-task-project"
+                className="form-select form-select-sm"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                disabled={projects.length === 0 && !defaultProjectId}
+                required
+              >
+                <option value="">
+                  {projects.length > 0
+                    ? "Select a project..."
+                    : "No projects available"}
+                </option>
+                {projectId &&
+                  !projects.some(
+                    (project) => String(project.id) === projectId,
+                  ) && <option value={projectId}>Current project</option>}
+                {projects.map((project) => (
+                  <option key={project.id} value={String(project.id)}>
+                    {project.name || project.title || "Unnamed project"}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Task Name (name) */}
@@ -255,32 +271,22 @@ export default function CreateTask({
                 htmlFor="create-task-assigned-to"
                 className="form-label fw-medium small"
               >
-                Assigned To (User ID)
+                Assigned to
               </label>
-              {users.length > 0 ? (
-                <select
-                  id="create-task-assigned-to"
-                  className="form-select form-select-sm"
-                  value={assignedTo}
-                  onChange={(e) => setAssignedTo(e.target.value)}
-                >
-                  <option value="">Unassigned (optional)</option>
-                  {users.map((user) => (
-                    <option key={user.id} value={user.id}>
-                      {user.name || user.email || user.id}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="create-task-assigned-to"
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Optional user ID"
-                  value={assignedTo}
-                  onChange={(e) => setAssignedTo(e.target.value)}
-                />
-              )}
+              <select
+                id="create-task-assigned-to"
+                className="form-select form-select-sm"
+                value={assignedTo}
+                onChange={(e) => setAssignedTo(e.target.value)}
+                disabled={users.length === 0}
+              >
+                <option value="">Unassigned (optional)</option>
+                {users.map((user) => (
+                  <option key={user.id} value={String(user.id)}>
+                    {getUserLabel(user)}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Description (description) */}

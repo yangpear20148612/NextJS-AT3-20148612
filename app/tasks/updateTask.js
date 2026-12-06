@@ -7,6 +7,24 @@ import ChecklistItems from "../checklist-items/checklist-items";
 import ListTaskComments from "../comments/listTaskComments";
 import styles from "./UpdateTask.module.css";
 
+function extractList(payload, resourceName) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+  throw new Error(
+    `The ${resourceName} endpoint returned an unexpected response.`,
+  );
+}
+
+function getUserLabel(user) {
+  const email =
+    typeof user?.email === "string" ? user.email : user?.email?.address;
+  return user?.name || email || "Unnamed user";
+}
+
 function getTaskFields(task) {
   const assignedTo =
     typeof task.assigned_to === "object"
@@ -29,6 +47,10 @@ function getTaskFields(task) {
 export default function UpdateTask({ task, onUpdated }) {
   const [isEditing, setIsEditing] = useState(false);
   const [fields, setFields] = useState(() => getTaskFields(task));
+  const [projects, setProjects] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const editButtonRef = useRef(null);
@@ -38,6 +60,99 @@ export default function UpdateTask({ task, onUpdated }) {
   useEffect(() => {
     setFields(getTaskFields(task));
   }, [task]);
+
+  useEffect(() => {
+    if (!isEditing) {
+      return undefined;
+    }
+
+    let active = true;
+
+    async function loadOptions() {
+      setOptionsLoading(true);
+      setOptionsError("");
+      const optionErrors = [];
+      let projectOptions = [];
+      let userOptions = [];
+
+      try {
+        const response = await api.get("/projects");
+        projectOptions = extractList(response.data, "projects");
+      } catch {
+        optionErrors.push(
+          "Could not load projects. The current project remains selected.",
+        );
+      }
+
+      const currentProjectId = String(
+        task.project_id || task.project?.id || "",
+      );
+      if (
+        currentProjectId &&
+        !projectOptions.some(
+          (project) => String(project.id) === currentProjectId,
+        )
+      ) {
+        projectOptions = [
+          {
+            id: currentProjectId,
+            name: task.project?.name || task.project?.title || "Current project",
+          },
+          ...projectOptions,
+        ];
+      }
+
+      try {
+        const response = await api.get("/users");
+        userOptions = extractList(response.data, "users");
+      } catch {
+        try {
+          const response = await api.get("/people");
+          userOptions = extractList(response.data, "people");
+        } catch {
+          optionErrors.push(
+            "Could not load assignees. You can keep or clear the current assignee.",
+          );
+        }
+      }
+
+      const currentAssignee = task.assigned_to;
+      const currentAssigneeId =
+        typeof currentAssignee === "object"
+          ? currentAssignee?.id
+          : currentAssignee;
+      if (
+        currentAssigneeId &&
+        !userOptions.some(
+          (user) => String(user.id) === String(currentAssigneeId),
+        )
+      ) {
+        userOptions = [
+          {
+            id: String(currentAssigneeId),
+            name:
+              typeof currentAssignee === "object"
+                ? getUserLabel(currentAssignee)
+                : "Current assignee",
+          },
+          ...userOptions,
+        ];
+      }
+
+      if (active) {
+        setProjects(projectOptions);
+        setUsers(userOptions);
+        setOptionsError(optionErrors.join(" "));
+        setOptionsLoading(false);
+      }
+    }
+
+    loadOptions();
+
+    return () => {
+      active = false;
+    };
+  }, [isEditing, task]);
 
   useEffect(() => {
     if (isEditing) {
@@ -80,7 +195,7 @@ export default function UpdateTask({ task, onUpdated }) {
     };
 
     if (!payload.project_id) {
-      setError("Please enter a project ID.");
+      setError("Please select a project.");
       return;
     }
 
@@ -111,9 +226,13 @@ export default function UpdateTask({ task, onUpdated }) {
       ...payload,
       title: payload.name,
       project:
-        String(task.project?.id || task.project_id || "") === payload.project_id
-          ? task.project
-          : null,
+        projects.find(
+          (project) => String(project.id) === payload.project_id,
+        ) || null,
+      assigned_to:
+        users.find(
+          (user) => String(user.id) === String(payload.assigned_to || ""),
+        ) || null,
     };
     const acceptedMessage =
       response.data?.message || "Task update accepted.";
@@ -185,23 +304,47 @@ export default function UpdateTask({ task, onUpdated }) {
                   {error}
                 </div>
               )}
+              {optionsError && (
+                <div className="alert alert-warning py-2 small" role="alert">
+                  {optionsError}
+                </div>
+              )}
               <div className="row g-3 m-2 gap-2">
                 <div className="col-12">
                   <label
                     className="form-label small"
                     htmlFor={`task-project-${task.id}`}
                   >
-                    Project ID
+                    Project
                   </label>
-                  <input
+                  <select
                     id={`task-project-${task.id}`}
                     name="projectId"
-                    className="form-control"
+                    className="form-select"
                     value={fields.projectId}
                     onChange={updateField}
                     required
                     autoFocus
-                  />
+                    disabled={optionsLoading}
+                  >
+                    {fields.projectId &&
+                      !projects.some(
+                        (project) =>
+                          String(project.id) === fields.projectId,
+                      ) && (
+                        <option value={fields.projectId}>
+                          Current project
+                        </option>
+                      )}
+                    {projects.map((project) => (
+                      <option key={project.id} value={String(project.id)}>
+                        {project.name || project.title || "Unnamed project"}
+                      </option>
+                    ))}
+                    {!fields.projectId && (
+                      <option value="">Select a project...</option>
+                    )}
+                  </select>
                 </div>
                 <div className="col-12">
                   <label
@@ -261,15 +404,23 @@ export default function UpdateTask({ task, onUpdated }) {
                     className="form-label small"
                     htmlFor={`task-assigned-to-${task.id}`}
                   >
-                    Assigned to (User ID)
+                    Assigned to
                   </label>
-                  <input
+                  <select
                     id={`task-assigned-to-${task.id}`}
                     name="assignedTo"
-                    className="form-control"
+                    className="form-select"
                     value={fields.assignedTo}
                     onChange={updateField}
-                  />
+                    disabled={optionsLoading}
+                  >
+                    <option value="">Unassigned</option>
+                    {users.map((user) => (
+                      <option key={user.id} value={String(user.id)}>
+                        {getUserLabel(user)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="col-12">
                   <ChecklistItems taskId={task.id} />
@@ -308,7 +459,7 @@ export default function UpdateTask({ task, onUpdated }) {
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={submitting}
+                disabled={submitting || optionsLoading}
               >
                 {submitting ? "Saving..." : "Save changes"}
               </button>
