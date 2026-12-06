@@ -48,7 +48,7 @@ function isAllowedEndpoint(segments, method) {
 
   return (
     segments.length === 3 &&
-    segments[0] === "tasks" &&
+    (segments[0] === "tasks" || segments[0] === "milestones") &&
     segments[1] === "projects" &&
     method === "GET"
   );

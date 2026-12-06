@@ -4,6 +4,7 @@ import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import api from "../../../lib/api";
 import ListProjectTasks from "../../tasks/listProjectTasks";
+import ListProjectMilestones from "../../milestones/listProjectMilestones";
 
 // Normalize single-item or list API payloads cleanly
 function extractProject(payload, id) {
@@ -146,11 +147,8 @@ export default function ProjectDetailPage({ params }) {
             <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
                 <div className="card-body milestone-sect">
-                  <h3 className="h6 fw-semibold">Milestones</h3>
-                  <p className="text-muted small mb-0">
-                    Temporary placeholder — wire project milestones endpoint
-                    here next.
-                  </p>
+                  <h3 className="h6 fw-semibold">Upcoming Milestones</h3>
+                  <ListProjectMilestones projectId={id} />
                 </div>
               </div>
             </div>
