@@ -48,7 +48,7 @@ function isAllowedEndpoint(segments, method) {
   }
 
   if (segments.length === 2 && segments[0] === "attachments") {
-    return method === "DELETE";
+    return method === "GET" || method === "PUT" || method === "DELETE";
   }
 
   if (segments.length === 2 && segments[0] === "comments") {

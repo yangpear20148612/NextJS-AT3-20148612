@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import CreateAttachment from "./createAttachment";
 import DeleteAttachment from "./deleteAttachment";
+import ShowAttachment from "./showAttachment";
+import UpdateAttachment from "./updateAttachment";
 import listAllAttachments from "./listAllAttachments";
 
 function getAttachmentProjectId(attachment) {
@@ -143,6 +145,18 @@ export default function LibraryPage() {
     setAttachments((currentAttachments) =>
       currentAttachments.filter(
         (attachment) => String(attachment.id) !== String(attachmentId),
+      ),
+    );
+    setError("");
+    setSuccess(message);
+  };
+
+  const handleAttachmentUpdated = (message, updatedAttachment) => {
+    setAttachments((currentAttachments) =>
+      currentAttachments.map((attachment) =>
+        String(attachment.id) === String(updatedAttachment.id)
+          ? updatedAttachment
+          : attachment,
       ),
     );
     setError("");
@@ -294,11 +308,18 @@ export default function LibraryPage() {
                         {item._optimistic ? (
                           <span className="text-muted small">Syncing</span>
                         ) : (
-                          <DeleteAttachment
-                            attachment={item}
-                            onDeleted={handleAttachmentDeleted}
-                            onError={setError}
-                          />
+                          <div className="d-flex flex-wrap gap-2">
+                            <ShowAttachment attachment={item} />
+                            <UpdateAttachment
+                              attachment={item}
+                              onUpdated={handleAttachmentUpdated}
+                            />
+                            <DeleteAttachment
+                              attachment={item}
+                              onDeleted={handleAttachmentDeleted}
+                              onError={setError}
+                            />
+                          </div>
                         )}
                       </td>
                     </tr>
