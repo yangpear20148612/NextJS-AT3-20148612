@@ -6,11 +6,13 @@ import CreateProject from "./createProject";
 import ListProjects from "./listProjects";
 import ListAllMilestones from "../milestones/listAllMilestones";
 import CreateMilestone from "../milestones/createMilestone";
+import ListAllComments from "../comments/listAllComments";
 
 export default function ProjectsPage() {
   const listRef = useRef(null);
   const projectsTabRef = useRef(null);
   const milestonesTabRef = useRef(null);
+  const commentsTabRef = useRef(null);
   const [activeTab, setActiveTab] = useState("projects");
 
   // Toggle visibility of the modular CreateProject form
@@ -42,27 +44,31 @@ export default function ProjectsPage() {
   };
 
   const handleTabKeyDown = (event) => {
-    let nextTab;
-    if (event.key === "ArrowRight" || event.key === "Home") {
-      nextTab = "projects";
-    } else if (event.key === "ArrowLeft" || event.key === "End") {
-      nextTab = "milestones";
+    const tabs = ["projects", "milestones", "comments"];
+    const currentIndex = tabs.indexOf(activeTab);
+    let nextIndex;
+
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
     }
 
-    if (event.key === "ArrowRight" && activeTab === "projects") {
-      nextTab = "milestones";
-    } else if (event.key === "ArrowLeft" && activeTab === "milestones") {
-      nextTab = "projects";
-    }
-
-    if (nextTab) {
-      event.preventDefault();
-      selectTab(nextTab);
-      (nextTab === "projects"
-        ? projectsTabRef.current
-        : milestonesTabRef.current
-      )?.focus();
-    }
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    selectTab(nextTab);
+    const tabRefs = {
+      projects: projectsTabRef,
+      milestones: milestonesTabRef,
+      comments: commentsTabRef,
+    };
+    tabRefs[nextTab].current?.focus();
   };
 
   return (
@@ -98,7 +104,7 @@ export default function ProjectsPage() {
           >
             {isCreating ? "Close form" : "+ New project"}
           </button>
-        ) : (
+        ) : activeTab === "milestones" ? (
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -106,10 +112,14 @@ export default function ProjectsPage() {
           >
             {isCreatingMilestone ? "Close form" : "+ Add milestone"}
           </button>
-        )}
+        ) : null}
       </header>
 
-      <ul className="nav nav-tabs mb-3" role="tablist" aria-label="Projects">
+      <ul
+        className="nav nav-tabs mb-3"
+        role="tablist"
+        aria-label="Project sections"
+      >
         <li className="nav-item" role="presentation">
           <button
             id="projects-tab"
@@ -140,6 +150,22 @@ export default function ProjectsPage() {
             onKeyDown={handleTabKeyDown}
           >
             Milestones
+          </button>
+        </li>
+        <li className="nav-item" role="presentation">
+          <button
+            id="comments-tab"
+            className={`nav-link ${activeTab === "comments" ? "active" : ""}`}
+            type="button"
+            role="tab"
+            ref={commentsTabRef}
+            tabIndex={activeTab === "comments" ? 0 : -1}
+            aria-selected={activeTab === "comments"}
+            aria-controls="comments-panel"
+            onClick={() => selectTab("comments")}
+            onKeyDown={handleTabKeyDown}
+          >
+            Comments
           </button>
         </li>
       </ul>
@@ -222,6 +248,20 @@ export default function ProjectsPage() {
               )}
               <ListAllMilestones refreshKey={milestoneRefreshKey} />
             </>
+          )}
+        </section>
+
+        <section
+          id="comments-panel"
+          className={`tab-pane fade ${
+            activeTab === "comments" ? "show active" : ""
+          }`}
+          role="tabpanel"
+          aria-labelledby="comments-tab"
+          tabIndex={0}
+        >
+          {activeTab === "comments" && (
+            <ListAllComments />
           )}
         </section>
       </div>
