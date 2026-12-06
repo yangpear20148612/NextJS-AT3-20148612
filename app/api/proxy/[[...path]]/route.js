@@ -47,7 +47,7 @@ function isAllowedEndpoint(segments, method) {
   }
 
   if (segments.length === 2 && segments[0] === "comments") {
-    return method === "DELETE";
+    return method === "PUT" || method === "DELETE";
   }
 
   if (segments.length === 2 && itemResources.has(segments[0])) {

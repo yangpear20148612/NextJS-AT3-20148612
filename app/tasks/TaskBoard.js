@@ -264,105 +264,136 @@ export default function TasksPage() {
                     No tasks in {section.title.toLowerCase()}.
                   </div>
                 ) : (
-                  <ul className="list-group list-group-flush">
-                    {section.items.map((task) => {
-                      const projectId = task.project_id || task.project?.id;
-                      const projectName =
-                        task.project?.name ||
-                        task.project?.title ||
-                        (projectId ? projectsById[String(projectId)] : null) ||
-                        "No project";
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0">
+                      <caption className="visually-hidden">
+                        {section.title} tasks
+                      </caption>
+                      <thead className="visually-hidden">
+                        <tr>
+                          <th scope="col">Task</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {section.items.map((task) => {
+                          const projectId = task.project_id || task.project?.id;
+                          const projectName =
+                            task.project?.name ||
+                            task.project?.title ||
+                            (projectId
+                              ? projectsById[String(projectId)]
+                              : null) ||
+                            "No project";
 
-                      const titleText =
-                        task.title || task.name || "Untitled Task";
-                      const currentNormalized = normalizeTaskStatus(task);
-                      const deadlineBadge = getDeadlineBadge(
-                        task,
-                        currentNormalized === "done",
-                      );
-                      const dueDateText =
-                        task.due_date || task.deadline || task.dueDate;
+                          const titleText =
+                            task.title || task.name || "Untitled Task";
+                          const currentNormalized = normalizeTaskStatus(task);
+                          const deadlineBadge = getDeadlineBadge(
+                            task,
+                            currentNormalized === "done",
+                          );
+                          const dueDateText =
+                            task.due_date || task.deadline || task.dueDate;
 
-                      return (
-                        <li key={task.id} className="list-group-item px-3 py-3">
-                          <div className="d-flex flex-column gap-2">
-                            <div>
-                              {projectId ? (
-                                <Link
-                                  href={`/projects/${projectId}`}
-                                  className="fw-semibold text-dark text-decoration-none small d-block"
-                                >
-                                  {titleText}
-                                </Link>
-                              ) : (
-                                <span className="fw-semibold text-dark small d-block">
-                                  {titleText}
-                                </span>
-                              )}
+                          return (
+                            <tr key={task.id}>
+                              <td className="px-3 py-3">
+                                <div className="d-flex flex-column gap-2">
+                                  <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                    <div className="min-w-0">
+                                      {projectId ? (
+                                        <Link
+                                          href={`/projects/${encodeURIComponent(
+                                            projectId,
+                                          )}`}
+                                          className="fw-semibold text-dark text-decoration-none small d-block"
+                                        >
+                                          {titleText}
+                                        </Link>
+                                      ) : (
+                                        <span className="fw-semibold text-dark small d-block">
+                                          {titleText}
+                                        </span>
+                                      )}
+                                      <div className="text-muted small mt-1">
+                                        {projectName}
+                                        {dueDateText
+                                          ? ` · due ${dueDateText}`
+                                          : ""}
+                                      </div>
+                                    </div>
+                                    {deadlineBadge && (
+                                      <span
+                                        className={deadlineBadge.className}
+                                      >
+                                        {deadlineBadge.label}
+                                      </span>
+                                    )}
+                                  </div>
 
-                              <div className="text-muted small mt-1">
-                                {projectName}
-                                {dueDateText ? ` · due ${dueDateText}` : ""}
-                              </div>
-                            </div>
+                                  <div className="d-flex flex-wrap align-items-center gap-2">
+                                    <select
+                                      aria-label={`Status for ${titleText}`}
+                                      className="form-select form-select-sm w-auto"
+                                      value={currentNormalized}
+                                      disabled={updatingTaskId === task.id}
+                                      onChange={(e) =>
+                                        handleStatusChange(
+                                          task,
+                                          e.target.value,
+                                        )
+                                      }
+                                    >
+                                      {TASK_STATUS_OPTIONS.map(
+                                        ({ value, label }) => (
+                                          <option key={value} value={value}>
+                                            {label}
+                                          </option>
+                                        ),
+                                      )}
+                                    </select>
 
-                            <div className="d-flex justify-content-between align-items-center gap-2">
-                              <select
-                                aria-label={`Status for ${titleText}`}
-                                className="form-select form-select-sm w-auto"
-                                value={currentNormalized}
-                                disabled={updatingTaskId === task.id}
-                                onChange={(e) =>
-                                  handleStatusChange(task, e.target.value)
-                                }
-                              >
-                                {TASK_STATUS_OPTIONS.map(({ value, label }) => (
-                                  <option key={value} value={value}>
-                                    {label}
-                                  </option>
-                                ))}
-                              </select>
-
-                              {deadlineBadge && (
-                                <span className={deadlineBadge.className}>
-                                  {deadlineBadge.label}
-                                </span>
-                              )}
-                              <Link
-                                href={`/tasks/${encodeURIComponent(task.id)}`}
-                                className="btn btn-outline-secondary btn-sm flex-shrink-0"
-                              >
-                                View
-                              </Link>
-                              <UpdateTask
-                                task={task}
-                                onUpdated={(updatedTask) => {
-                                  setTasks((prev) =>
-                                    prev.map((item) =>
-                                      item.id === updatedTask.id
-                                        ? updatedTask
-                                        : item,
-                                    ),
-                                  );
-                                }}
-                              />
-                              <DeleteTask
-                                task={task}
-                                onDeleted={(_, deletedTaskId) => {
-                                  setTasks((prev) =>
-                                    prev.filter(
-                                      (item) => item.id !== deletedTaskId,
-                                    ),
-                                  );
-                                }}
-                                onError={setError}
-                              />
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                                    <Link
+                                      href={`/tasks/${encodeURIComponent(
+                                        task.id,
+                                      )}`}
+                                      className="btn btn-outline-secondary btn-sm flex-shrink-0"
+                                    >
+                                      View
+                                    </Link>
+                                    <UpdateTask
+                                      task={task}
+                                      onUpdated={(updatedTask) => {
+                                        setTasks((prev) =>
+                                          prev.map((item) =>
+                                            item.id === updatedTask.id
+                                              ? updatedTask
+                                              : item,
+                                          ),
+                                        );
+                                      }}
+                                    />
+                                    <DeleteTask
+                                      task={task}
+                                      onDeleted={(_, deletedTaskId) => {
+                                        setTasks((prev) =>
+                                          prev.filter(
+                                            (item) =>
+                                              item.id !== deletedTaskId,
+                                          ),
+                                        );
+                                      }}
+                                      onError={setError}
+                                    />
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </section>
             </div>

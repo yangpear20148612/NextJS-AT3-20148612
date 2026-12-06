@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
 import DeleteComment from "./deleteComment";
+import UpdateComment from "./updateComment";
 
 function extractComments(payload) {
   if (Array.isArray(payload)) {
@@ -168,6 +169,18 @@ export default function ListAllComments({ refreshKey = 0 }) {
                     />
                   </div>
                 </article>
+                <div className="mt-2">
+                  <UpdateComment
+                    comment={comment}
+                    onUpdated={(updatedComment) => {
+                      setComments((currentComments) =>
+                        currentComments.map((item) =>
+                          item.id === updatedComment.id ? updatedComment : item,
+                        ),
+                      );
+                    }}
+                  />
+                </div>
               </li>
             );
           })}

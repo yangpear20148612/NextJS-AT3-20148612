@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
+import UpdateComment from "./updateComment";
 
 function extractComments(payload) {
   if (Array.isArray(payload)) {
@@ -136,6 +137,18 @@ export default function ListTaskComments({ taskId }) {
                 </p>
               </div>
             </article>
+            <div className="mt-2">
+              <UpdateComment
+                comment={comment}
+                onUpdated={(updatedComment) => {
+                  setComments((currentComments) =>
+                    currentComments.map((item) =>
+                      item.id === updatedComment.id ? updatedComment : item,
+                    ),
+                  );
+                }}
+              />
+            </div>
           </li>
         );
       })}
