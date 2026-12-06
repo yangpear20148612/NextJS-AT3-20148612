@@ -145,7 +145,7 @@ export default function ProjectDetailPage({ params }) {
 
             <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
-                <div className="card-body">
+                <div className="card-body milestone-sect">
                   <h3 className="h6 fw-semibold">Milestones</h3>
                   <p className="text-muted small mb-0">
                     Temporary placeholder — wire project milestones endpoint
