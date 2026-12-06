@@ -194,7 +194,7 @@ export default function Home() {
             <div className="col-12 col-lg-6">
               <section className="card shadow-sm h-100">
                 <div className="card-header bg-white py-3">
-                  <h2 className="h6 mb-0 fw-semibold">Recent discussion</h2>
+                  <h2 className="h6 mb-0 fw-semibold">Recent Comments</h2>
                 </div>
 
                 {recentComments.length === 0 ? (

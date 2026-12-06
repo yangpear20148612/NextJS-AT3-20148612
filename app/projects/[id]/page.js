@@ -161,10 +161,9 @@ export default function ProjectDetailPage({ params }) {
             <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
                 <div className="card-body">
-                  <h3 className="h6 fw-semibold">Discussion</h3>
+                  <h3 className="h6 fw-semibold">Comments</h3>
                   <p className="text-muted small mb-0">
-                    Temporary placeholder — wire project comments/discussion
-                    here next.
+                    Temporary placeholder — wire project comments here next.
                   </p>
                 </div>
               </div>

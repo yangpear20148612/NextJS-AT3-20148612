@@ -86,7 +86,7 @@ export default function ProjectsPage() {
         <div>
           <h1 className="h4 mb-1">Projects</h1>
           <p className="text-muted small mb-0">
-            Open a project to see its tasks, milestones and discussion.
+            Open a project to see its tasks, milestones and comments.
           </p>
         </div>
 
@@ -102,9 +102,7 @@ export default function ProjectsPage() {
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            onClick={() =>
-              setIsCreatingMilestone((isOpen) => !isOpen)
-            }
+            onClick={() => setIsCreatingMilestone((isOpen) => !isOpen)}
           >
             {isCreatingMilestone ? "Close form" : "+ Add milestone"}
           </button>
