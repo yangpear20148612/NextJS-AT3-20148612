@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import api from "../../lib/api";
+import ShowMilestone from "./showMilestone";
 
 function extractMilestones(payload) {
   if (Array.isArray(payload)) {
@@ -22,6 +23,7 @@ export default function ListAllMilestones() {
   const [milestones, setMilestones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedMilestoneId, setExpandedMilestoneId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +101,20 @@ export default function ListAllMilestones() {
                   {milestone.description}
                 </p>
               )}
+              <button
+                type="button"
+                className="btn btn-link btn-sm p-0 mb-2"
+                aria-expanded={expandedMilestoneId === milestone.id}
+                onClick={() =>
+                  setExpandedMilestoneId((currentId) =>
+                    currentId === milestone.id ? null : milestone.id,
+                  )
+                }
+              >
+                {expandedMilestoneId === milestone.id
+                  ? "Hide details"
+                  : "View details"}
+              </button>
               <div className="d-flex flex-wrap gap-3">
                 {milestone.project ? (
                   milestone.project.id ? (
@@ -126,6 +142,12 @@ export default function ListAllMilestones() {
                   </span>
                 )}
               </div>
+              {expandedMilestoneId === milestone.id && (
+                <ShowMilestone
+                  key={milestone.id}
+                  milestoneId={milestone.id}
+                />
+              )}
             </div>
 
             <div className="d-flex flex-wrap align-items-center gap-2">

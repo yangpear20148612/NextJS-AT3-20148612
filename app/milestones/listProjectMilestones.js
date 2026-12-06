@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import api from "../../lib/api";
 import CreateMilestone from "./createMilestone";
 import DeleteMilestone from "./deleteMilestone";
+import ShowMilestone from "./showMilestone";
 
 function extractMilestones(payload) {
   if (Array.isArray(payload)) {
@@ -27,6 +28,7 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
+  const [expandedMilestoneId, setExpandedMilestoneId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -140,6 +142,20 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
                       {milestone.description}
                     </p>
                   )}
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 mt-1"
+                    aria-expanded={expandedMilestoneId === milestone.id}
+                    onClick={() =>
+                      setExpandedMilestoneId((currentId) =>
+                        currentId === milestone.id ? null : milestone.id,
+                      )
+                    }
+                  >
+                    {expandedMilestoneId === milestone.id
+                      ? "Hide details"
+                      : "View details"}
+                  </button>
                 </div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   {milestone.due_date && (
@@ -165,6 +181,12 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
                   />
                 </div>
               </div>
+              {expandedMilestoneId === milestone.id && (
+                <ShowMilestone
+                  key={milestone.id}
+                  milestoneId={milestone.id}
+                />
+              )}
             </li>
           ))}
         </ul>
