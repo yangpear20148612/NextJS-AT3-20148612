@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { logout } from "../lib/auth";
+import { AUTH_SESSION_KEY, logout } from "../lib/auth";
 
 const navItems = [
   { label: "Dashboard", href: "/" },
@@ -45,10 +45,18 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  if (pathname === "/login") {
-    return null;
-  }
+  useEffect(() => {
+    const storedState = window.sessionStorage.getItem(AUTH_SESSION_KEY);
+    if (storedState === null && pathname !== "/login") {
+      window.sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+      setIsLoggedIn(true);
+      return;
+    }
+
+    setIsLoggedIn(storedState === "true");
+  }, [pathname]);
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
@@ -61,6 +69,7 @@ export default function Navbar() {
 
     try {
       await logout();
+      setIsLoggedIn(false);
       router.replace("/login");
       router.refresh();
     } catch (error) {
@@ -72,7 +81,7 @@ export default function Navbar() {
     }
   };
 
-  return (
+  return pathname !== "/login" && isLoggedIn ? (
     <>
       {/* Mobile top bar (< md) */}
       <div className="d-md-none border-bottom bg-light px-3 py-2">
@@ -171,5 +180,5 @@ export default function Navbar() {
         </button>
       </aside>
     </>
-  );
+  ) : null;
 }
