@@ -9,6 +9,41 @@ import CreateTask from "./createTask";
 import UpdateTask from "./updateTask";
 import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
 
+function extractList(payload, resourceName) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+
+  throw new Error(
+    `The ${resourceName} endpoint returned an unexpected response format.`,
+  );
+}
+
+function getTaskProjectId(task) {
+  const projectId = task.project_id || task.project?.id;
+  return projectId ? String(projectId) : "";
+}
+
+function getTaskAssigneeId(task) {
+  const assignedTo = task.assigned_to;
+  if (assignedTo && typeof assignedTo === "object") {
+    return assignedTo.id ? String(assignedTo.id) : "";
+  }
+  return assignedTo ? String(assignedTo) : "";
+}
+
+function getAssigneeLabel(assignee, id) {
+  const email =
+    typeof assignee?.email === "string"
+      ? assignee.email
+      : assignee?.email?.address;
+  return assignee?.name || email || id;
+}
+
 // Inspect a task's due date and return a Bootstrap badge when overdue (or upcoming)
 function getDeadlineBadge(task, isDone) {
   const rawDate = task.due_date || task.deadline || task.dueDate;
@@ -43,8 +78,13 @@ function getDeadlineBadge(task, isDone) {
 export default function TasksPage() {
   // Store all tasks across projects
   const [tasks, setTasks] = useState([]);
-  // Optional lookup map of project ID -> project name/title
+  const [projects, setProjects] = useState([]);
   const [projectsById, setProjectsById] = useState({});
+  const [assignees, setAssignees] = useState([]);
+  const [filterError, setFilterError] = useState("");
+  const [projectFilter, setProjectFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   // Track loading and error states
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,21 +103,94 @@ export default function TasksPage() {
         const taskList = await listAllTasks();
         setTasks(taskList);
 
-        // Fetch projects separately so task display still works if /projects isn't needed
+        const optionErrors = [];
+        let projectList = [];
         try {
           const projRes = await api.get("/projects");
-          const projList = Array.isArray(projRes.data)
-            ? projRes.data
-            : projRes.data?.data || [];
-          const map = {};
-          for (const proj of projList) {
-            map[String(proj.id)] =
-              proj.name || proj.title || "Untitled Project";
-          }
-          setProjectsById(map);
+          projectList = extractList(projRes.data, "projects");
         } catch {
-          setProjectsById({});
+          optionErrors.push(
+            "Could not load all projects; showing projects referenced by these tasks.",
+          );
         }
+
+        const projectsById = new Map();
+        for (const project of projectList) {
+          if (project?.id) {
+            const id = String(project.id);
+            projectsById.set(id, {
+              id,
+              name: project.name || project.title || "Untitled Project",
+            });
+          }
+        }
+        for (const task of taskList) {
+          const projectId = getTaskProjectId(task);
+          if (projectId && !projectsById.has(projectId)) {
+            projectsById.set(projectId, {
+              id: projectId,
+              name:
+                task.project?.name ||
+                task.project?.title ||
+                projectId,
+            });
+          }
+        }
+        const projectOptions = Array.from(projectsById.values()).sort(
+          (left, right) => left.name.localeCompare(right.name),
+        );
+        setProjects(projectOptions);
+        setProjectsById(
+          projectOptions.reduce((lookup, project) => {
+            lookup[project.id] = project.name;
+            return lookup;
+          }, {}),
+        );
+
+        let userList = [];
+        try {
+          const userRes = await api.get("/users");
+          userList = extractList(userRes.data, "users");
+        } catch {
+          try {
+            const peopleRes = await api.get("/people");
+            userList = extractList(peopleRes.data, "people");
+          } catch {
+            optionErrors.push(
+              "Could not load all assignees; showing assignees referenced by these tasks.",
+            );
+          }
+        }
+
+        const assigneesById = new Map();
+        for (const user of userList) {
+          if (user?.id) {
+            const id = String(user.id);
+            assigneesById.set(id, {
+              id,
+              name: getAssigneeLabel(user, id),
+            });
+          }
+        }
+        for (const task of taskList) {
+          const id = getTaskAssigneeId(task);
+          if (id && !assigneesById.has(id)) {
+            const assignedTo = task.assigned_to;
+            assigneesById.set(id, {
+              id,
+              name:
+                assignedTo && typeof assignedTo === "object"
+                  ? getAssigneeLabel(assignedTo, id)
+                  : id,
+            });
+          }
+        }
+        setAssignees(
+          Array.from(assigneesById.values()).sort((left, right) =>
+            left.name.localeCompare(right.name),
+          ),
+        );
+        setFilterError(optionErrors.join(" "));
       } catch (err) {
         setError(
           err.response?.data?.message ||
@@ -153,12 +266,28 @@ export default function TasksPage() {
     }
   };
 
-  // Group tasks into the three status sections
-  const todoTasks = tasks.filter((t) => normalizeTaskStatus(t) === "todo");
-  const inProgressTasks = tasks.filter(
+  const filteredTasks = tasks.filter((task) => {
+    if (projectFilter && getTaskProjectId(task) !== projectFilter) {
+      return false;
+    }
+
+    if (assigneeFilter && getTaskAssigneeId(task) !== assigneeFilter) {
+      return false;
+    }
+
+    return !statusFilter || normalizeTaskStatus(task) === statusFilter;
+  });
+
+  // Group filtered tasks into the three status sections
+  const todoTasks = filteredTasks.filter(
+    (task) => normalizeTaskStatus(task) === "todo",
+  );
+  const inProgressTasks = filteredTasks.filter(
     (t) => normalizeTaskStatus(t) === "in_progress",
   );
-  const doneTasks = tasks.filter((t) => normalizeTaskStatus(t) === "done");
+  const doneTasks = filteredTasks.filter(
+    (task) => normalizeTaskStatus(task) === "done",
+  );
 
   const sections = [
     {
@@ -240,6 +369,83 @@ export default function TasksPage() {
         </div>
       )}
 
+      {filterError && (
+        <div className="alert alert-warning small" role="alert">
+          {filterError}
+        </div>
+      )}
+
+      <div className="row g-3 mb-4">
+        <div className="col-12 col-sm-4">
+          <label
+            htmlFor="task-project-filter"
+            className="form-label fw-medium small"
+          >
+            Project
+          </label>
+          <select
+            id="task-project-filter"
+            className="form-select"
+            value={projectFilter}
+            onChange={(event) => setProjectFilter(event.target.value)}
+            disabled={loading}
+          >
+            <option value="">All projects</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="col-12 col-sm-4">
+          <label
+            htmlFor="task-assignee-filter"
+            className="form-label fw-medium small"
+          >
+            Assignee
+          </label>
+          <select
+            id="task-assignee-filter"
+            className="form-select"
+            value={assigneeFilter}
+            onChange={(event) => setAssigneeFilter(event.target.value)}
+            disabled={loading}
+          >
+            <option value="">Everyone</option>
+            {assignees.map((assignee) => (
+              <option key={assignee.id} value={assignee.id}>
+                {assignee.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="col-12 col-sm-4">
+          <label
+            htmlFor="task-status-filter"
+            className="form-label fw-medium small"
+          >
+            Status
+          </label>
+          <select
+            id="task-status-filter"
+            className="form-select"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            disabled={loading}
+          >
+            <option value="">All statuses</option>
+            {TASK_STATUS_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {/* Loading Spinner or 3 Status Sections */}
       {loading ? (
         <div className="text-center py-5">
@@ -250,7 +456,7 @@ export default function TasksPage() {
       ) : (
         <div className="row g-4">
           {sections.map((section) => (
-            <div key={section.key} className="col-12 col-lg-4">
+            <div key={section.key} className="col-12">
               <section className="card shadow-sm h-100">
                 <div className="card-header bg-white d-flex justify-content-between align-items-center py-3">
                   <h2 className="h6 mb-0 fw-semibold">{section.title}</h2>
@@ -261,7 +467,9 @@ export default function TasksPage() {
 
                 {section.items.length === 0 ? (
                   <div className="card-body text-muted small">
-                    No tasks in {section.title.toLowerCase()}.
+                    {projectFilter || assigneeFilter || statusFilter
+                      ? "No tasks match the selected filters."
+                      : `No tasks in ${section.title.toLowerCase()}.`}
                   </div>
                 ) : (
                   <div className="table-responsive">
