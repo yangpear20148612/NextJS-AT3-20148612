@@ -44,6 +44,46 @@ function getAssigneeLabel(assignee, id) {
   return assignee?.name || email || id;
 }
 
+function sameTaskData(left, right) {
+  const leftDueDate = left.due_date || left.deadline || left.dueDate || "";
+  const rightDueDate = right.due_date || right.deadline || right.dueDate || "";
+
+  return (
+    getTaskProjectId(left) === getTaskProjectId(right) &&
+    String(left.name || left.title || "") ===
+      String(right.name || right.title || "") &&
+    String(left.description || "") === String(right.description || "") &&
+    normalizeTaskStatus(left) === normalizeTaskStatus(right) &&
+    String(leftDueDate).slice(0, 10) === String(rightDueDate).slice(0, 10) &&
+    getTaskAssigneeId(left) === getTaskAssigneeId(right)
+  );
+}
+
+function mergeFetchedTasks(serverTasks, currentTasks) {
+  const pendingTasks = currentTasks.filter((task) => task._localCreated);
+  const retainedTasks = pendingTasks.filter((pendingTask) => {
+    if (
+      !pendingTask._optimistic &&
+      serverTasks.some(
+        (task) => String(task.id) === String(pendingTask.id),
+      )
+    ) {
+      return false;
+    }
+
+    if (!pendingTask._optimistic) {
+      return true;
+    }
+
+    const matchingServerCount = serverTasks.filter((task) =>
+      sameTaskData(task, pendingTask),
+    ).length;
+    return matchingServerCount <= pendingTask._existingMatches;
+  });
+
+  return [...retainedTasks, ...serverTasks];
+}
+
 // Inspect a task's due date and return a Bootstrap badge when overdue (or upcoming)
 function getDeadlineBadge(task, isDone) {
   const rawDate = task.due_date || task.deadline || task.dueDate;
@@ -101,7 +141,7 @@ export default function TasksPage() {
 
       try {
         const taskList = await listAllTasks();
-        setTasks(taskList);
+        setTasks((currentTasks) => mergeFetchedTasks(taskList, currentTasks));
 
         const optionErrors = [];
         let projectList = [];
@@ -205,17 +245,34 @@ export default function TasksPage() {
     fetchTasksAndProjects();
   }, []);
 
-  const handleTaskCreated = async (message) => {
+  const handleTaskCreated = async (message, createdTask) => {
     setIsCreateFormOpen(false);
     setSuccess(message);
 
+    const taskData = createdTask || {};
+    const hasServerId = Boolean(taskData.id);
+    const localTask = {
+      ...taskData,
+      id: hasServerId ? String(taskData.id) : `pending-${Date.now()}`,
+      _optimistic: !hasServerId,
+      _localCreated: true,
+      _existingMatches: tasks.filter((task) =>
+        sameTaskData(task, taskData),
+      ).length,
+    };
+
+    setTasks((currentTasks) => [localTask, ...currentTasks]);
+
     try {
-      setTasks(await listAllTasks());
+      const refreshedTasks = await listAllTasks();
+      setTasks((currentTasks) =>
+        mergeFetchedTasks(refreshedTasks, currentTasks),
+      );
       setError("");
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Task was created, but the task list could not be refreshed.",
+          "Task was created and is shown locally, but the task list could not be refreshed.",
       );
     }
   };
@@ -338,6 +395,7 @@ export default function TasksPage() {
           <button
             type="button"
             className="btn btn-primary text-nowrap"
+            disabled={loading}
             onClick={() => {
               setIsCreateFormOpen(true);
               setError("");
@@ -484,6 +542,7 @@ export default function TasksPage() {
                       </thead>
                       <tbody>
                         {section.items.map((task) => {
+                          const isOptimistic = Boolean(task._optimistic);
                           const projectId = task.project_id || task.project?.id;
                           const projectName =
                             task.project?.name ||
@@ -537,6 +596,11 @@ export default function TasksPage() {
                                         {deadlineBadge.label}
                                       </span>
                                     )}
+                                    {isOptimistic && (
+                                      <span className="badge text-bg-info">
+                                        Syncing
+                                      </span>
+                                    )}
                                   </div>
 
                                   <div className="d-flex flex-wrap align-items-center gap-2">
@@ -544,7 +608,10 @@ export default function TasksPage() {
                                       aria-label={`Status for ${titleText}`}
                                       className="form-select form-select-sm w-auto"
                                       value={currentNormalized}
-                                      disabled={updatingTaskId === task.id}
+                                      disabled={
+                                        isOptimistic ||
+                                        updatingTaskId === task.id
+                                      }
                                       onChange={(e) =>
                                         handleStatusChange(
                                           task,
@@ -561,38 +628,42 @@ export default function TasksPage() {
                                       )}
                                     </select>
 
-                                    <Link
-                                      href={`/tasks/${encodeURIComponent(
-                                        task.id,
-                                      )}`}
-                                      className="btn btn-outline-secondary btn-sm flex-shrink-0"
-                                    >
-                                      View
-                                    </Link>
-                                    <UpdateTask
-                                      task={task}
-                                      onUpdated={(updatedTask) => {
-                                        setTasks((prev) =>
-                                          prev.map((item) =>
-                                            item.id === updatedTask.id
-                                              ? updatedTask
-                                              : item,
-                                          ),
-                                        );
-                                      }}
-                                    />
-                                    <DeleteTask
-                                      task={task}
-                                      onDeleted={(_, deletedTaskId) => {
-                                        setTasks((prev) =>
-                                          prev.filter(
-                                            (item) =>
-                                              item.id !== deletedTaskId,
-                                          ),
-                                        );
-                                      }}
-                                      onError={setError}
-                                    />
+                                    {!isOptimistic && (
+                                      <>
+                                        <Link
+                                          href={`/tasks/${encodeURIComponent(
+                                            task.id,
+                                          )}`}
+                                          className="btn btn-outline-secondary btn-sm flex-shrink-0"
+                                        >
+                                          View
+                                        </Link>
+                                        <UpdateTask
+                                          task={task}
+                                          onUpdated={(updatedTask) => {
+                                            setTasks((prev) =>
+                                              prev.map((item) =>
+                                                item.id === updatedTask.id
+                                                  ? updatedTask
+                                                  : item,
+                                              ),
+                                            );
+                                          }}
+                                        />
+                                        <DeleteTask
+                                          task={task}
+                                          onDeleted={(_, deletedTaskId) => {
+                                            setTasks((prev) =>
+                                              prev.filter(
+                                                (item) =>
+                                                  item.id !== deletedTaskId,
+                                              ),
+                                            );
+                                          }}
+                                          onError={setError}
+                                        />
+                                      </>
+                                    )}
                                   </div>
                                 </div>
                               </td>

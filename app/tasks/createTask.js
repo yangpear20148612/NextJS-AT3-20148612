@@ -140,11 +140,31 @@ export default function CreateTask({
       const res = await api.post("/tasks", payload);
       const acceptedMessage =
         res.data?.message || "We have accepted your request.";
+      const responseTask =
+        res.data?.data?.task ||
+        res.data?.task ||
+        (res.data?.data?.id ? res.data.data : res.data?.id ? res.data : {});
+      const selectedProject = projects.find(
+        (project) => String(project.id) === payload.project_id,
+      );
+      const selectedUser = users.find(
+        (user) => String(user.id) === String(payload.assigned_to || ""),
+      );
+      const createdTask = {
+        ...payload,
+        ...responseTask,
+        project: responseTask.project || selectedProject || null,
+        assigned_to:
+          responseTask.assigned_to &&
+          typeof responseTask.assigned_to === "object"
+            ? responseTask.assigned_to
+            : selectedUser || null,
+      };
 
       resetForm();
 
       if (onCreated) {
-        await onCreated(acceptedMessage);
+        await onCreated(acceptedMessage, createdTask);
       }
     } catch (err) {
       setError(

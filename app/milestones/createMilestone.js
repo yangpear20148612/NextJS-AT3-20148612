@@ -99,18 +99,49 @@ export default function CreateMilestone({
     setError("");
 
     try {
-      const response = await api.post("/milestones", {
+      const payload = {
         project_id: selectedProjectId.trim(),
         workspace_id: workspace.trim(),
         title: title.trim(),
         description: description.trim(),
         due_date: dueDate || null,
         completed_at: completedAt || null,
-      });
+      };
+      const response = await api.post("/milestones", payload);
+      const responseMilestone =
+        response.data?.data?.milestone ||
+        response.data?.milestone ||
+        (response.data?.data?.id
+          ? response.data.data
+          : response.data?.id
+            ? response.data
+            : {});
+      const selectedProject = projects.find(
+        (project) => String(project.id) === payload.project_id,
+      );
+      const createdMilestone = {
+        ...payload,
+        ...responseMilestone,
+        project:
+          responseMilestone.project ||
+          selectedProject ||
+          (projectId ? { id: selectedProjectId } : null),
+        workspace:
+          responseMilestone.workspace ||
+          selectedProject?.workspace ||
+          { id: payload.workspace_id },
+      };
+      const hasServerId = Boolean(createdMilestone.id);
 
       if (onCreated) {
         await onCreated(
           response.data?.message || "We have accepted your request.",
+          {
+            ...createdMilestone,
+            id: createdMilestone.id || `pending-${Date.now()}`,
+            _optimistic: !hasServerId,
+            _localCreated: true,
+          },
         );
       }
     } catch (err) {

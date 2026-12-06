@@ -5,6 +5,7 @@ import api from "../../lib/api";
 import CreateMilestone from "./createMilestone";
 import DeleteMilestone from "./deleteMilestone";
 import ShowMilestone from "./showMilestone";
+import { mergeMilestones } from "./milestoneState";
 
 function extractMilestones(payload) {
   if (Array.isArray(payload)) {
@@ -44,7 +45,9 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
         const projectMilestones = extractMilestones(response.data);
 
         if (active) {
-          setMilestones(projectMilestones);
+          setMilestones((currentMilestones) =>
+            mergeMilestones(projectMilestones, currentMilestones),
+          );
         }
       } catch (err) {
         if (active) {
@@ -100,20 +103,27 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
           projectId={projectId}
           workspaceId={workspaceId}
           onCancel={() => setShowCreateForm(false)}
-          onCreated={(acceptedMessage) => {
+          onCreated={(acceptedMessage, createdMilestone) => {
             setActionError("");
             setMessage(acceptedMessage);
             setShowCreateForm(false);
+            setMilestones((currentMilestones) => [
+              createdMilestone,
+              ...currentMilestones.filter(
+                (milestone) => milestone.id !== createdMilestone.id,
+              ),
+            ]);
             setRefreshKey((key) => key + 1);
           }}
         />
       )}
 
-      {error ? (
+      {error && (
         <div className="alert alert-warning small mb-0" role="alert">
           {error}
         </div>
-      ) : loading ? (
+      )}
+      {loading && milestones.length === 0 ? (
         <div className="text-center py-3">
           <div
             className="spinner-border spinner-border-sm text-primary"
@@ -142,20 +152,24 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
                       {milestone.description}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-link btn-sm p-0 mt-1"
-                    aria-expanded={expandedMilestoneId === milestone.id}
-                    onClick={() =>
-                      setExpandedMilestoneId((currentId) =>
-                        currentId === milestone.id ? null : milestone.id,
-                      )
-                    }
-                  >
-                    {expandedMilestoneId === milestone.id
-                      ? "Hide details"
-                      : "View details"}
-                  </button>
+                  {milestone._optimistic ? (
+                    <span className="badge text-bg-info mt-1">Syncing</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 mt-1"
+                      aria-expanded={expandedMilestoneId === milestone.id}
+                      onClick={() =>
+                        setExpandedMilestoneId((currentId) =>
+                          currentId === milestone.id ? null : milestone.id,
+                        )
+                      }
+                    >
+                      {expandedMilestoneId === milestone.id
+                        ? "Hide details"
+                        : "View details"}
+                    </button>
+                  )}
                 </div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   {milestone.due_date && (
@@ -166,27 +180,30 @@ export default function ListProjectMilestones({ projectId, workspaceId = "" }) {
                   {milestone.completed_at && (
                     <span className="badge text-bg-success">Completed</span>
                   )}
-                  <DeleteMilestone
-                    milestone={milestone}
-                    onDeleted={(acceptedMessage, deletedId) => {
-                      setMilestones((currentMilestones) =>
-                        currentMilestones.filter(
-                          (item) => item.id !== deletedId,
-                        ),
-                      );
-                      setActionError("");
-                      setMessage(acceptedMessage);
-                    }}
-                    onError={setActionError}
-                  />
+                  {!milestone._optimistic && (
+                    <DeleteMilestone
+                      milestone={milestone}
+                      onDeleted={(acceptedMessage, deletedId) => {
+                        setMilestones((currentMilestones) =>
+                          currentMilestones.filter(
+                            (item) => item.id !== deletedId,
+                          ),
+                        );
+                        setActionError("");
+                        setMessage(acceptedMessage);
+                      }}
+                      onError={setActionError}
+                    />
+                  )}
                 </div>
               </div>
-              {expandedMilestoneId === milestone.id && (
-                <ShowMilestone
-                  key={milestone.id}
-                  milestoneId={milestone.id}
-                />
-              )}
+              {!milestone._optimistic &&
+                expandedMilestoneId === milestone.id && (
+                  <ShowMilestone
+                    key={milestone.id}
+                    milestoneId={milestone.id}
+                  />
+                )}
             </li>
           ))}
         </ul>

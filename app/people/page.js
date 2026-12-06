@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
+import { useState, useEffect, useRef } from "react";
 import api from "../../lib/api";
+import styles from "./People.module.css";
+
 export default function PeoplePage() {
   const [users, setUsers] = useState([]);
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedUser, setSelectedUser] = useState(null);
+  const dialogRef = useRef(null);
 
   useEffect(() => {
     async function fetchUsers() {
@@ -29,6 +32,24 @@ export default function PeoplePage() {
 
     fetchUsers();
   }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+
+    if (selectedUser && !dialog.open) {
+      dialog.showModal();
+    } else if (!selectedUser && dialog.open) {
+      dialog.close();
+    }
+  }, [selectedUser]);
+
+  const selectedEmail =
+    typeof selectedUser?.email === "string"
+      ? selectedUser.email
+      : selectedUser?.email?.address;
 
   return (
     <div className="container-fluid py-3">
@@ -86,12 +107,13 @@ export default function PeoplePage() {
                       Joined {user.created?.human}
                     </span>
 
-                    <Link
-                      href={`/people/${user.id}`}
+                    <button
+                      type="button"
                       className="btn btn-outline-primary btn-sm"
+                      onClick={() => setSelectedUser(user)}
                     >
                       View
-                    </Link>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -99,6 +121,57 @@ export default function PeoplePage() {
           ))}
         </div>
       )}
+
+      <dialog
+        ref={dialogRef}
+        className={styles.dialog}
+        aria-labelledby="people-user-dialog-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setSelectedUser(null);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            setSelectedUser(null);
+          }
+        }}
+      >
+        {selectedUser && (
+          <div className="modal-content">
+            <div className="modal-header">
+              <h2
+                className="modal-title fs-5"
+                id="people-user-dialog-title"
+              >
+                {selectedUser.name || "User details"}
+              </h2>
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={() => setSelectedUser(null)}
+              />
+            </div>
+            <div className="modal-body">
+              <h3 className="h6 text-muted">Email address</h3>
+              {selectedEmail ? (
+                <a href={`mailto:${selectedEmail}`}>{selectedEmail}</a>
+              ) : (
+                <p className="mb-0 text-muted">No email address available.</p>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setSelectedUser(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

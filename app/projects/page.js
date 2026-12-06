@@ -21,6 +21,7 @@ export default function ProjectsPage() {
   const [isCreatingMilestone, setIsCreatingMilestone] = useState(false);
   const [isCreatingComment, setIsCreatingComment] = useState(false);
   const [milestoneRefreshKey, setMilestoneRefreshKey] = useState(0);
+  const [createdMilestones, setCreatedMilestones] = useState([]);
   const [commentRefreshKey, setCommentRefreshKey] = useState(0);
 
   // Display 202 / API acceptance feedback for 4 seconds
@@ -243,10 +244,14 @@ export default function ProjectsPage() {
             <>
               {isCreatingMilestone && (
                 <CreateMilestone
-                  onCreated={(acceptedMessage) => {
+                  onCreated={(acceptedMessage, createdMilestone) => {
                     setStatusMessage(
                       acceptedMessage || "Milestone creation accepted.",
                     );
+                    setCreatedMilestones((currentMilestones) => [
+                      createdMilestone,
+                      ...currentMilestones,
+                    ]);
                     setIsCreatingMilestone(false);
                     setMilestoneRefreshKey((key) => key + 1);
                   }}
@@ -258,7 +263,10 @@ export default function ProjectsPage() {
                   {statusMessage}
                 </div>
               )}
-              <ListAllMilestones refreshKey={milestoneRefreshKey} />
+              <ListAllMilestones
+                refreshKey={milestoneRefreshKey}
+                createdMilestones={createdMilestones}
+              />
             </>
           )}
         </section>
