@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import api from "../../lib/api";
 import { normalizeTaskStatus, TASK_STATUS_OPTIONS } from "./taskStatus";
 import ChecklistItems from "../checklist-items/checklist-items";
+import ListTaskComments from "../comments/listTaskComments";
 import styles from "./UpdateTask.module.css";
 
 function getTaskFields(task) {
@@ -185,6 +186,9 @@ export default function UpdateTask({ task, onUpdated }) {
                 </div>
               )}
               <div className="row g-3 m-2 gap-2">
+                <div className="col-12">
+                  <ListTaskComments taskId={task.id} />
+                </div>
                 <div className="col-12">
                   <label
                     className="form-label small"

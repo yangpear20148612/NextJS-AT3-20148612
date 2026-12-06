@@ -7,6 +7,7 @@ import ListProjects from "./listProjects";
 import ListAllMilestones from "../milestones/listAllMilestones";
 import CreateMilestone from "../milestones/createMilestone";
 import ListAllComments from "../comments/listAllComments";
+import CreateComment from "../comments/createComment";
 
 export default function ProjectsPage() {
   const listRef = useRef(null);
@@ -18,7 +19,9 @@ export default function ProjectsPage() {
   // Toggle visibility of the modular CreateProject form
   const [isCreating, setIsCreating] = useState(false);
   const [isCreatingMilestone, setIsCreatingMilestone] = useState(false);
+  const [isCreatingComment, setIsCreatingComment] = useState(false);
   const [milestoneRefreshKey, setMilestoneRefreshKey] = useState(0);
+  const [commentRefreshKey, setCommentRefreshKey] = useState(0);
 
   // Display 202 / API acceptance feedback for 4 seconds
   const [statusMessage, setStatusMessage] = useState("");
@@ -39,6 +42,7 @@ export default function ProjectsPage() {
     if (tab !== activeTab) {
       setIsCreating(false);
       setIsCreatingMilestone(false);
+      setIsCreatingComment(false);
     }
     setActiveTab(tab);
   };
@@ -111,6 +115,14 @@ export default function ProjectsPage() {
             onClick={() => setIsCreatingMilestone((isOpen) => !isOpen)}
           >
             {isCreatingMilestone ? "Close form" : "+ Add milestone"}
+          </button>
+        ) : activeTab === "comments" ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setIsCreatingComment((isOpen) => !isOpen)}
+          >
+            {isCreatingComment ? "Close form" : "+ Add comment"}
           </button>
         ) : null}
       </header>
@@ -261,7 +273,26 @@ export default function ProjectsPage() {
           tabIndex={0}
         >
           {activeTab === "comments" && (
-            <ListAllComments />
+            <>
+              {isCreatingComment && (
+                <CreateComment
+                  onCreated={(acceptedMessage) => {
+                    setStatusMessage(
+                      acceptedMessage || "Comment creation accepted.",
+                    );
+                    setIsCreatingComment(false);
+                    setCommentRefreshKey((key) => key + 1);
+                  }}
+                  onCancel={() => setIsCreatingComment(false)}
+                />
+              )}
+              {statusMessage && (
+                <div className="alert alert-success" role="status">
+                  {statusMessage}
+                </div>
+              )}
+              <ListAllComments refreshKey={commentRefreshKey} />
+            </>
           )}
         </section>
       </div>

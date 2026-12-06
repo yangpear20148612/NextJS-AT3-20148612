@@ -10,7 +10,7 @@ const collectionMethods = {
   tasks: ["GET", "POST"],
   "checklist-items": ["GET", "POST"],
   milestones: ["GET", "POST"],
-  comments: ["GET"],
+  comments: ["GET", "POST"],
   users: ["GET"],
   people: ["GET"],
   library: ["GET"],
@@ -46,8 +46,19 @@ function isAllowedEndpoint(segments, method) {
     return method === "GET" || method === "DELETE";
   }
 
+  if (segments.length === 2 && segments[0] === "comments") {
+    return method === "DELETE";
+  }
+
   if (segments.length === 2 && itemResources.has(segments[0])) {
     return itemMethods.includes(method);
+  }
+
+  if (segments.length === 3 && segments[0] === "comments") {
+    return (
+      (segments[1] === "projects" || segments[1] === "tasks") &&
+      method === "GET"
+    );
   }
 
   return (

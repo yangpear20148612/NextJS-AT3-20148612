@@ -5,6 +5,7 @@ import Link from "next/link";
 import api from "../../../lib/api";
 import ListProjectTasks from "../../tasks/listProjectTasks";
 import ListProjectMilestones from "../../milestones/listProjectMilestones";
+import ListProjectComments from "../../comments/listProjectComments";
 
 // Normalize single-item or list API payloads cleanly
 function extractProject(payload, id) {
@@ -162,9 +163,7 @@ export default function ProjectDetailPage({ params }) {
               <div className="card shadow-sm h-100">
                 <div className="card-body">
                   <h3 className="h6 fw-semibold">Comments</h3>
-                  <p className="text-muted small mb-0">
-                    Temporary placeholder — wire project comments here next.
-                  </p>
+                  <ListProjectComments projectId={id} />
                 </div>
               </div>
             </div>

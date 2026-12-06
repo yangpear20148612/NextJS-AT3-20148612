@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import api from "../../lib/api";
+import DeleteComment from "./deleteComment";
 
 function extractComments(payload) {
   if (Array.isArray(payload)) {
@@ -29,10 +30,12 @@ function getInitials(name) {
     .join("");
 }
 
-export default function ListAllComments() {
+export default function ListAllComments({ refreshKey = 0 }) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -68,7 +71,7 @@ export default function ListAllComments() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   if (error) {
     return (
@@ -88,59 +91,88 @@ export default function ListAllComments() {
     );
   }
 
-  if (comments.length === 0) {
-    return (
-      <div className="alert alert-light border text-muted small mb-0">
-        No comments found in this workspace.
-      </div>
-    );
-  }
-
   return (
-    <ul className="list-group list-group-flush">
-      {comments.map((comment) => {
-        const user = comment.user || {};
-        const email =
-          typeof user.email === "string"
-            ? user.email
-            : user.email?.address;
-        const name = user.name || email || "Unknown user";
-        const created = comment.created?.human || comment.created?.string;
+    <>
+      {actionMessage && (
+        <div className="alert alert-success py-2 small" role="status">
+          {actionMessage}
+        </div>
+      )}
+      {actionError && (
+        <div className="alert alert-warning py-2 small" role="alert">
+          {actionError}
+        </div>
+      )}
 
-        return (
-          <li key={comment.id} className="list-group-item px-0 py-3">
-            <article className="d-flex">
-              <div
-                className="flex-shrink-0 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-semibold"
-                style={{ width: "50px", height: "50px" }}
-                aria-hidden="true"
-              >
-                {getInitials(name)}
-              </div>
+      {comments.length === 0 ? (
+        <div className="alert alert-light border text-muted small mb-0">
+          No comments found in this workspace.
+        </div>
+      ) : (
+        <ul className="list-group list-group-flush">
+          {comments.map((comment) => {
+            const user = comment.user || {};
+            const email =
+              typeof user.email === "string"
+                ? user.email
+                : user.email?.address;
+            const name = user.name || email || "Unknown user";
+            const created = comment.created?.human || comment.created?.string;
 
-              <div className="flex-grow-1 ms-3 min-w-0">
-                <div className="d-flex flex-wrap align-items-center mb-1">
-                  <h2 className="h6 fw-bold mb-0 me-2">{name}</h2>
-                  {created && <small className="text-muted">{created}</small>}
-                </div>
-                <p className="mb-1 text-break">
-                  {comment.content || "No comment text provided."}
-                </p>
-                {(comment.commentable?.type || comment.workspace?.name) && (
-                  <small className="text-muted">
-                    {comment.commentable?.type &&
-                      `On ${comment.commentable.type}`}
-                    {comment.commentable?.type && comment.workspace?.name
-                      ? " · "
-                      : ""}
-                    {comment.workspace?.name}
-                  </small>
-                )}
-              </div>
-            </article>
-          </li>
-        );
-      })}
-    </ul>
+            return (
+              <li key={comment.id} className="list-group-item px-0 py-3">
+                <article className="d-flex align-items-start">
+                  <div
+                    className="flex-shrink-0 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-semibold"
+                    style={{ width: "50px", height: "50px" }}
+                    aria-hidden="true"
+                  >
+                    {getInitials(name)}
+                  </div>
+
+                  <div className="flex-grow-1 ms-3 min-w-0">
+                    <div className="d-flex flex-wrap align-items-center mb-1">
+                      <h2 className="h6 fw-bold mb-0 me-2">{name}</h2>
+                      {created && (
+                        <small className="text-muted">{created}</small>
+                      )}
+                    </div>
+                    <p className="mb-1 text-break">
+                      {comment.content || "No comment text provided."}
+                    </p>
+                    {(comment.commentable?.type || comment.workspace?.name) && (
+                      <small className="text-muted">
+                        {comment.commentable?.type &&
+                          `On ${comment.commentable.type}`}
+                        {comment.commentable?.type && comment.workspace?.name
+                          ? " · "
+                          : ""}
+                        {comment.workspace?.name}
+                      </small>
+                    )}
+                  </div>
+
+                  <div className="ms-3 flex-shrink-0">
+                    <DeleteComment
+                      comment={comment}
+                      onDeleted={(message, deletedCommentId) => {
+                        setComments((currentComments) =>
+                          currentComments.filter(
+                            (item) => item.id !== deletedCommentId,
+                          ),
+                        );
+                        setActionError("");
+                        setActionMessage(message);
+                      }}
+                      onError={setActionError}
+                    />
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
