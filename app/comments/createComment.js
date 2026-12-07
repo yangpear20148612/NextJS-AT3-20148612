@@ -1,20 +1,71 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../../lib/api";
 
+function extractProjects(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+
+  throw new Error(
+    "The projects endpoint returned an unexpected response format.",
+  );
+}
+
 export default function CreateComment({ onCreated, onCancel }) {
-  const [commentableType, setCommentableType] = useState("project");
-  const [commentableId, setCommentableId] = useState("");
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState("");
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectLoadError, setProjectLoadError] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadProjects() {
+      try {
+        const response = await api.get("/projects");
+        const projectList = extractProjects(response.data);
+        if (active) {
+          setProjects(projectList);
+        }
+      } catch (err) {
+        if (active) {
+          setProjectLoadError(
+            err.response?.data?.message ||
+              err.message ||
+              "Could not load projects.",
+          );
+        }
+      } finally {
+        if (active) {
+          setProjectsLoading(false);
+        }
+      }
+    }
+
+    loadProjects();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!commentableId.trim()) {
-      setError("Please enter the ID of the project or task.");
+    const selectedProject = projects.find(
+      (project) => String(project.id) === projectId,
+    );
+    if (!selectedProject?.id) {
+      setError("Please select an existing project.");
       return;
     }
 
@@ -28,8 +79,8 @@ export default function CreateComment({ onCreated, onCancel }) {
 
     try {
       const response = await api.post("/comments", {
-        commentable_id: commentableId.trim(),
-        commentable_type: commentableType,
+        commentable_id: String(selectedProject.id),
+        commentable_type: "project",
         content: content.trim(),
       });
 
@@ -61,40 +112,39 @@ export default function CreateComment({ onCreated, onCancel }) {
 
         <form onSubmit={handleSubmit}>
           <div className="row g-3">
-            <div className="col-12 col-md-4">
+            <div className="col-12">
               <label
-                htmlFor="create-comment-type"
+                htmlFor="create-comment-project"
                 className="form-label small"
               >
                 Comment on
               </label>
               <select
-                id="create-comment-type"
+                id="create-comment-project"
                 className="form-select form-select-sm"
-                value={commentableType}
-                onChange={(event) => setCommentableType(event.target.value)}
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+                disabled={projectsLoading || projects.length === 0}
                 required
               >
-                <option value="project">Project</option>
-                <option value="task">Task</option>
+                <option value="">
+                  {projectsLoading
+                    ? "Loading projects..."
+                    : projects.length > 0
+                      ? "Select a project..."
+                      : "No existing projects"}
+                </option>
+                {projects.map((project) => (
+                  <option key={project.id} value={String(project.id)}>
+                    {project.name || project.title || project.id}
+                  </option>
+                ))}
               </select>
-            </div>
-
-            <div className="col-12 col-md-8">
-              <label
-                htmlFor="create-commentable-id"
-                className="form-label small"
-              >
-                Project or task ID
-              </label>
-              <input
-                id="create-commentable-id"
-                type="text"
-                className="form-control form-control-sm"
-                value={commentableId}
-                onChange={(event) => setCommentableId(event.target.value)}
-                required
-              />
+              {projectLoadError && (
+                <div className="form-text text-danger" role="alert">
+                  Could not load projects: {projectLoadError}
+                </div>
+              )}
             </div>
 
             <div className="col-12">
@@ -119,7 +169,7 @@ export default function CreateComment({ onCreated, onCancel }) {
             <button
               type="submit"
               className="btn btn-primary btn-sm"
-              disabled={submitting}
+              disabled={submitting || projectsLoading || projects.length === 0}
             >
               {submitting ? "Adding..." : "Add comment"}
             </button>
