@@ -6,6 +6,7 @@ import api from "../../../lib/api";
 import ListProjectTasks from "../../tasks/listProjectTasks";
 import ListProjectMilestones from "../../milestones/listProjectMilestones";
 import ListProjectComments from "../../comments/listProjectComments";
+import CreateComment from "../../comments/createComment";
 
 // Normalize single-item or list API payloads cleanly
 function extractProject(payload, id) {
@@ -26,6 +27,9 @@ export default function ProjectDetailPage({ params }) {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showCreateComment, setShowCreateComment] = useState(false);
+  const [commentRefreshKey, setCommentRefreshKey] = useState(0);
+  const [commentMessage, setCommentMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -136,7 +140,7 @@ export default function ProjectDetailPage({ params }) {
             </div>
           </section>
 
-          {/* Temporary Placeholders for Project Sub-Sections */}
+          {/*Project Sub-Sections */}
           <div className="row g-3">
             <div className="col-12">
               <ListProjectTasks projectId={id} />
@@ -158,9 +162,45 @@ export default function ProjectDetailPage({ params }) {
 
             <div className="col-12 col-md-6">
               <div className="card shadow-sm h-100">
-                <div className="card-body">
-                  <h3 className="h6 fw-semibold">Comments</h3>
-                  <ListProjectComments projectId={id} />
+                <div className="card-body comments-sect">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <h3 className="h6 fw-semibold mb-0">Comments</h3>
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      onClick={() => {
+                        setShowCreateComment((isVisible) => !isVisible);
+                        setCommentMessage("");
+                      }}
+                    >
+                      {showCreateComment ? "Cancel" : "Add comment"}
+                    </button>
+                  </div>
+
+                  {commentMessage && (
+                    <div className="alert alert-success py-2 small" role="status">
+                      {commentMessage}
+                    </div>
+                  )}
+
+                  {showCreateComment && (
+                    <CreateComment
+                      projectId={id}
+                      onCancel={() => setShowCreateComment(false)}
+                      onCreated={(acceptedMessage) => {
+                        setCommentMessage(
+                          acceptedMessage || "Comment creation accepted.",
+                        );
+                        setShowCreateComment(false);
+                        setCommentRefreshKey((key) => key + 1);
+                      }}
+                    />
+                  )}
+
+                  <ListProjectComments
+                    projectId={id}
+                    refreshKey={commentRefreshKey}
+                  />
                 </div>
               </div>
             </div>

@@ -17,16 +17,20 @@ function extractProjects(payload) {
   );
 }
 
-export default function CreateComment({ onCreated, onCancel }) {
+export default function CreateComment({ projectId = "", onCreated, onCancel }) {
   const [projects, setProjects] = useState([]);
-  const [projectId, setProjectId] = useState("");
-  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [projectsLoading, setProjectsLoading] = useState(!projectId);
   const [projectLoadError, setProjectLoadError] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (projectId) {
+      return;
+    }
+
     let active = true;
 
     async function loadProjects() {
@@ -56,15 +60,16 @@ export default function CreateComment({ onCreated, onCancel }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [projectId]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     const selectedProject = projects.find(
-      (project) => String(project.id) === projectId,
+      (project) => String(project.id) === selectedProjectId,
     );
-    if (!selectedProject?.id) {
+    const commentableId = projectId || selectedProject?.id;
+    if (!commentableId) {
       setError("Please select an existing project.");
       return;
     }
@@ -79,15 +84,13 @@ export default function CreateComment({ onCreated, onCancel }) {
 
     try {
       const response = await api.post("/comments", {
-        commentable_id: String(selectedProject.id),
+        commentable_id: String(commentableId),
         commentable_type: "project",
         content: content.trim(),
       });
 
       if (onCreated) {
-        await onCreated(
-          response.data?.message || "Comment created accepted.",
-        );
+        await onCreated(response.data?.message || "Comment created accepted.");
       }
     } catch (err) {
       setError(
@@ -112,40 +115,42 @@ export default function CreateComment({ onCreated, onCancel }) {
 
         <form onSubmit={handleSubmit}>
           <div className="row g-3">
-            <div className="col-12">
-              <label
-                htmlFor="create-comment-project"
-                className="form-label small"
-              >
-                Comment on
-              </label>
-              <select
-                id="create-comment-project"
-                className="form-select form-select-sm"
-                value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}
-                disabled={projectsLoading || projects.length === 0}
-                required
-              >
-                <option value="">
-                  {projectsLoading
-                    ? "Loading projects..."
-                    : projects.length > 0
-                      ? "Select a project..."
-                      : "No existing projects"}
-                </option>
-                {projects.map((project) => (
-                  <option key={project.id} value={String(project.id)}>
-                    {project.name || project.title || project.id}
+            {!projectId && (
+              <div className="col-12">
+                <label
+                  htmlFor="create-comment-project"
+                  className="form-label small"
+                >
+                  Comment on
+                </label>
+                <select
+                  id="create-comment-project"
+                  className="form-select form-select-sm"
+                  value={selectedProjectId}
+                  onChange={(event) => setSelectedProjectId(event.target.value)}
+                  disabled={projectsLoading || projects.length === 0}
+                  required
+                >
+                  <option value="">
+                    {projectsLoading
+                      ? "Loading projects..."
+                      : projects.length > 0
+                        ? "Select a project..."
+                        : "No existing projects"}
                   </option>
-                ))}
-              </select>
-              {projectLoadError && (
-                <div className="form-text text-danger" role="alert">
-                  Could not load projects: {projectLoadError}
-                </div>
-              )}
-            </div>
+                  {projects.map((project) => (
+                    <option key={project.id} value={String(project.id)}>
+                      {project.name || project.title || project.id}
+                    </option>
+                  ))}
+                </select>
+                {projectLoadError && (
+                  <div className="form-text text-danger" role="alert">
+                    Could not load projects: {projectLoadError}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="col-12">
               <label
@@ -169,7 +174,10 @@ export default function CreateComment({ onCreated, onCancel }) {
             <button
               type="submit"
               className="btn btn-primary btn-sm"
-              disabled={submitting || projectsLoading || projects.length === 0}
+              disabled={
+                submitting ||
+                (!projectId && (projectsLoading || projects.length === 0))
+              }
             >
               {submitting ? "Adding..." : "Add comment"}
             </button>

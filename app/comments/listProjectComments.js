@@ -30,7 +30,12 @@ function getInitials(name) {
     .join("");
 }
 
-export function CommentList({ entityId, entityType, entityLabel }) {
+export function CommentList({
+  entityId,
+  entityType,
+  entityLabel,
+  refreshKey = 0,
+}) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -77,7 +82,7 @@ export function CommentList({ entityId, entityType, entityLabel }) {
     return () => {
       active = false;
     };
-  }, [entityId, entityLabel, entityType]);
+  }, [entityId, entityLabel, entityType, refreshKey]);
 
   if (error) {
     return (
@@ -158,12 +163,13 @@ export function CommentList({ entityId, entityType, entityLabel }) {
   );
 }
 
-export default function ListProjectComments({ projectId }) {
+export default function ListProjectComments({ projectId, refreshKey = 0 }) {
   return (
     <CommentList
       entityId={projectId}
       entityType="projects"
       entityLabel="project"
+      refreshKey={refreshKey}
     />
   );
 }

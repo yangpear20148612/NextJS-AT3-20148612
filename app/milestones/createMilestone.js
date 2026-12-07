@@ -25,7 +25,7 @@ export default function CreateMilestone({
   const [projects, setProjects] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(!projectId);
   const [projectLoadError, setProjectLoadError] = useState("");
-  const [workspace, setWorkspace] = useState(workspaceId);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaceId);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -74,7 +74,7 @@ export default function CreateMilestone({
   }, [projectId]);
 
   useEffect(() => {
-    setWorkspace(workspaceId);
+    setSelectedWorkspaceId(workspaceId);
   }, [workspaceId]);
 
   const handleSubmit = async (event) => {
@@ -85,8 +85,8 @@ export default function CreateMilestone({
       return;
     }
 
-    if (!workspace.trim()) {
-      setError("Please enter a workspace ID.");
+    if (!selectedWorkspaceId.trim()) {
+      setError("Could not determine the selected project's workspace.");
       return;
     }
 
@@ -101,7 +101,7 @@ export default function CreateMilestone({
     try {
       const payload = {
         project_id: selectedProjectId.trim(),
-        workspace_id: workspace.trim(),
+        workspace_id: selectedWorkspaceId.trim(),
         title: title.trim(),
         description: description.trim(),
         due_date: dueDate || null,
@@ -194,7 +194,7 @@ export default function CreateMilestone({
                       (item) => String(item.id) === id,
                     );
                     setSelectedProjectId(id);
-                    setWorkspace(
+                    setSelectedWorkspaceId(
                       selectedProject?.workspace_id ||
                         selectedProject?.workspace?.id ||
                         "",
@@ -229,23 +229,6 @@ export default function CreateMilestone({
               )}
             </div>
           )}
-
-          <div className="mb-3">
-            <label
-              htmlFor="create-milestone-workspace"
-              className="form-label small"
-            >
-              Workspace ID
-            </label>
-            <input
-              id="create-milestone-workspace"
-              type="text"
-              className="form-control form-control-sm"
-              value={workspace}
-              onChange={(event) => setWorkspace(event.target.value)}
-              required
-            />
-          </div>
 
           <div className="mb-3">
             <label
