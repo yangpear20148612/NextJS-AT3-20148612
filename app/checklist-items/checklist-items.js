@@ -31,9 +31,7 @@ export default function ChecklistItems({ taskId }) {
         const allItems = await listAllChecklistItems();
         if (active) {
           setItems(
-            allItems.filter(
-              (item) => String(item.task_id) === String(taskId),
-            ),
+            allItems.filter((item) => String(item.task_id) === String(taskId)),
           );
         }
       } catch (err) {
@@ -67,7 +65,9 @@ export default function ChecklistItems({ taskId }) {
       await updateChecklistItem(item, completed);
       setItems((current) =>
         current.map((currentItem) =>
-          currentItem.id === item.id ? { ...currentItem, completed } : currentItem,
+          currentItem.id === item.id
+            ? { ...currentItem, completed }
+            : currentItem,
         ),
       );
     } catch (err) {
@@ -77,9 +77,7 @@ export default function ChecklistItems({ taskId }) {
           "Could not update checklist item.",
       );
     } finally {
-      setUpdatingItemIds((current) =>
-        current.filter((id) => id !== itemId),
-      );
+      setUpdatingItemIds((current) => current.filter((id) => id !== itemId));
     }
   };
 
@@ -109,9 +107,7 @@ export default function ChecklistItems({ taskId }) {
           "Could not delete checklist item.",
       );
     } finally {
-      setDeletingItemIds((current) =>
-        current.filter((id) => id !== itemId),
-      );
+      setDeletingItemIds((current) => current.filter((id) => id !== itemId));
     }
   };
 
@@ -165,7 +161,7 @@ export default function ChecklistItems({ taskId }) {
         </div>
       ) : !error && items.length === 0 ? (
         <div className="text-muted small" role="status">
-          No checklist items found.
+          No checklist items found. Try creating one.
         </div>
       ) : !error ? (
         <div className="d-flex flex-column gap-2">
@@ -221,7 +217,11 @@ export default function ChecklistItems({ taskId }) {
         </div>
       ) : null}
 
-      <div className={styles.createControls} role="group" aria-label="Add checklist item">
+      <div
+        className={styles.createControls}
+        role="group"
+        aria-label="Add checklist item"
+      >
         <input
           type="text"
           className={`form-control ${styles.createInput}`}
@@ -239,7 +239,6 @@ export default function ChecklistItems({ taskId }) {
             }
           }}
           disabled={creating}
-          required
         />
         <button
           type="button"
