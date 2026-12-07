@@ -33,3 +33,12 @@
 .dialogBody {
   overflow-y: auto;
 }
+
+.dialogFooter {
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.dialogFooter > button {
+  margin: 0;
+}

@@ -447,7 +447,7 @@ export default function UpdateTask({ task, onUpdated }) {
               </div>
             </div>
 
-            <div className="modal-footer">
+            <div className={`modal-footer ${styles.dialogFooter}`}>
               <button
                 type="button"
                 className="btn btn-outline-secondary"
