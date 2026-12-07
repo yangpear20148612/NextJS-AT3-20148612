@@ -11,5 +11,9 @@
     "build": "next build",
     "start": "next start",
     "eslint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.9"
   }
 }
